@@ -20,6 +20,9 @@
   --formal-bg: #eaf0ff;
   --trap: #b42318;
   --trap-bg: #fef3f2;
+  --todo: #b45309;
+  --todo-bg: #fff1d6;
+  --ok: #15803d;
 }
 @media screen {
   :root[data-theme="dark"] {
@@ -44,6 +47,9 @@
     --formal-bg: #1b2847;
     --trap: #fda29b;
     --trap-bg: #3a1917;
+    --todo: #fbbf24;
+    --todo-bg: #3a2c0c;
+    --ok: #4ade80;
   }
 }
 
@@ -232,16 +238,17 @@ table.ptbl td.pw { border-right: 1px solid var(--line); }
 .play-sm.playing { background: var(--hl-bg); border-color: var(--hl); }
 .wc-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 table.ptbl td.pvi-c { color: var(--fg); cursor: pointer; }
-body.hidevi table.ptbl td.pvi-c:not(.peek) {
-  background: var(--vi-bg);
-  position: relative;
-}
-body.hidevi table.ptbl td.pvi-c:not(.peek) span { visibility: hidden; }
-body.hidevi table.ptbl td.pvi-c:not(.peek)::before {
-  content: "Tap to peek";
+body.hidevi table.ptbl tr:not(.peek) td.pvi-c { background: var(--todo-bg); position: relative; }
+body.hidevi table.ptbl tr:not(.peek) td.pvi-c span { visibility: hidden; }
+body.hidevi table.ptbl tr:not(.peek) td.pvi-c::before {
+  content: "Chưa nhớ · chạm để mở";
   position: absolute; left: 10px; top: 9px;
-  font-size: 12px; color: var(--muted);
+  font-size: 12.5px; font-weight: 600; color: var(--todo);
 }
+body.hidevi table.ptbl tr.nwr:not(.peek) td.pw { box-shadow: inset 5px 0 var(--todo); padding-left: 14px; }
+body.hidevi table.ptbl tr.nwr.peek td.pw { box-shadow: inset 5px 0 var(--ok); padding-left: 14px; }
+body.hidevi table.ptbl tr.peek .pw-txt { color: var(--ok); }
+body.hidevi table.ptbl tr.peek .pw-txt::before { content: "✓ "; }
 
 /* Clean Cards view */
 .wcards {
@@ -289,18 +296,48 @@ body.hidevi table.ptbl td.pvi-c:not(.peek)::before {
   padding: 6px 10px; margin-top: 2px;
 }
 .trap-ic { flex: none; line-height: 1.35; }
+/* Hide VI: closed = not remembered yet (amber, bright); opened = remembered (green tick, dimmed, never removed) */
+body.hidevi .wcard:not(.peek) { border-left: 6px solid var(--todo); }
+body.hidevi .wcard.peek { border-left: 6px solid var(--ok); }
+body.hidevi .wcard.peek .hw { color: var(--ok); }
+body.hidevi .wcard.peek .hw::before { content: "✓ "; }
+body.hidevi .wcard.peek:not(:focus-within), body.hidevi table.ptbl tr.nwr.peek:not(:focus-within) { opacity: .55; }
+@media (hover: hover) { body.hidevi .nwr.peek:hover { opacity: 1 !important; } }
 body.hidevi .wcard:not(.peek) .vi {
-  background: var(--vi-bg); border-radius: 7px; padding: 4px 10px;
+  background: var(--todo-bg); border-radius: 7px; padding: 4px 10px;
   position: relative; cursor: pointer;
 }
 body.hidevi .wcard:not(.peek) .vi span { visibility: hidden; }
 body.hidevi .wcard:not(.peek) .vi::before {
-  content: "Tap to show Vietnamese";
+  content: "Chưa nhớ · chạm để mở";
   position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
-  font-size: 12.5px; font-weight: 500; color: var(--muted);
+  font-size: 13px; font-weight: 600; color: var(--todo);
 }
 body.hidevi .wcard:not(.peek) .mn { display: none; }
 body.hidevi .wcard:not(.peek) { cursor: pointer; }
+/* on a phone the frame of the last tapped card looked like a third state */
+@media (hover: none) {
+  .wcard:focus, table.ptbl tr.nwr:focus { outline: none; }
+  table.ptbl tr.nwr:focus { background: none; }
+}
+.nwr.blink { animation: blink 1.6s ease-out; }
+@keyframes blink { 0%, 50% { box-shadow: 0 0 0 3px var(--hl); background: var(--hl-bg); } 100% { box-shadow: none; } }
+/* how many are left, and a jump to the next one; sticks to the bottom while the list is on the screen */
+.hbar { display: none; }
+body.hidevi .hbar {
+  position: sticky; bottom: 10px; z-index: 3; margin: 0 -6px 14px;
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--card);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .28);
+  font: 14px/1.3 system-ui, "Segoe UI", sans-serif;
+}
+.hbar .hs { flex: 1; min-width: 0; }
+.hbar .ok { color: var(--ok); }
+.hbar .todo { color: var(--todo); }
+.hbar button { min-height: 40px; white-space: nowrap; }
+.hbar .hn { background: var(--todo); border-color: var(--todo); color: #1b1300; font-weight: 700; }
+:root[data-theme="light"] .hbar .hn { color: #fff; }
+.hbar .hn:hover { background: var(--todo); }
 
 #backBtn {
   position: fixed; right: 16px; top: 68px; z-index: 30;

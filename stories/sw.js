@@ -1,5 +1,5 @@
 // Offline Service Worker for Phrase Stories (/english-phrases/stories/)
-const BUILD = "a1841bae25";
+const BUILD = "e044aa67be";
 const APP_CACHE = "phrases-stories-" + BUILD;
 const AUDIO_CACHE = "phrases-audio-v1";
 const SITE_ROOT = new URL("../", self.location).pathname;

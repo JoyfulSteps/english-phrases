@@ -32,6 +32,10 @@
   let wordView = localStorage.getItem("pstories-view") || "list"; // "list" | "cards"
   let hideViList = localStorage.getItem("pstories-hidevi") === "1";
   let seen = new Set(JSON.parse(localStorage.getItem("pstories-seen") || "[]"));
+  // Hide VI: a card the learner opened = remembered, a closed one = not yet. Kept per story ({ P02: [phrase ids] }),
+  // so it survives List | Cards, a look into the story and a reload. "Ẩn lại hết" clears it.
+  let opened = {};
+  try { opened = JSON.parse(localStorage.getItem("pstories-open") || "{}") || {}; } catch { opened = {}; }
   let backRow = null;
   let sheetContext = null;
 
@@ -280,7 +284,7 @@
       `<span class="wtabs"><button type="button" id="viewList" class="${wordView === "list" ? "on" : ""}">List</button><button type="button" id="viewCards" class="${wordView === "cards" ? "on" : ""}">Cards</button></span>` +
       `<button type="button" id="toggleHideVi" class="${hideViList ? "on" : ""}">${hideViList ? "Show VI" : "Hide VI"}</button></h2>`;
     html += `<p class="keys">Click a phrase (or <kbd>Enter</kbd>) to jump into the story · <kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Space</kbd> peek meaning · <kbd>Backspace</kbd> return to list</p>`;
-    html += `<div id="phraseListWrap">${renderBottomPhrases(st)}</div>`;
+    html += `<div><div id="phraseListWrap">${renderBottomPhrases(st)}</div><div class="hbar" id="hbar"></div></div>`;
 
     html += `<div class="nav">` +
       `<button type="button" id="navPrev" ${cur === 0 ? "disabled" : ""}>← Previous</button>` +
@@ -289,6 +293,7 @@
 
     $("main").innerHTML = html;
     document.body.classList.toggle("hidevi", hideViList);
+    paintOpened();
     applyViModeClass();
     applyClozeClass();
 
@@ -347,8 +352,55 @@
 
   function refreshBottom() {
     $("phraseListWrap").innerHTML = renderBottomPhrases(STORIES[cur]);
+    paintOpened();
     $("viewList").classList.toggle("on", wordView === "list");
     $("viewCards").classList.toggle("on", wordView === "cards");
+  }
+
+  // ---------- Hide VI: opened (remembered) and closed (not yet) cards ----------
+  const listRows = () => [...document.querySelectorAll("#phraseListWrap .nwr")];
+  let lastNext = null;   // the card the "Chưa nhớ" button went to
+  function paintOpened() {
+    const open = new Set(opened[STORIES[cur].id] || []);
+    const rows = listRows();
+    rows.forEach((r) => r.classList.toggle("peek", open.has(r.dataset.pid)));
+    const left = rows.filter((r) => !r.classList.contains("peek")).length;
+    $("hbar").innerHTML = `<span class="hs"><b class="ok">✓ ${rows.length - left}</b>` + (left ? ` · <b class="todo">${left} chưa nhớ</b>` : ` · nhớ hết rồi`) + `</span>` +
+      (left < rows.length ? `<button type="button" data-h="reset">Ẩn lại hết</button>` : "") +
+      (left ? `<button type="button" class="hn" data-h="next">Chưa nhớ ↓</button>` : "");
+  }
+  function toggleOpened(row) {
+    if (!row || !hideViList) return;
+    const id = STORIES[cur].id, open = new Set(opened[id] || []);
+    if (!open.delete(row.dataset.pid)) open.add(row.dataset.pid);
+    opened[id] = [...open];
+    localStorage.setItem("pstories-open", JSON.stringify(opened));
+    paintOpened();
+  }
+  function blink(row) {
+    row.classList.remove("blink");
+    requestAnimationFrame(() => { row.scrollIntoView({ block: "center" }); row.classList.add("blink"); });
+  }
+  // the next card still closed: after the last one this button showed, or the first one below the header; then from the top again
+  function nextClosed() {
+    const rows = listRows(), left = rows.filter((r) => !r.classList.contains("peek"));
+    if (!left.length) return;
+    const top = document.querySelector("header").offsetHeight;
+    const seenNow = (r) => { const b = r.getBoundingClientRect(); return b.bottom > top && b.top < innerHeight; };
+    const at = lastNext && lastNext.isConnected && seenNow(lastNext) ? rows.indexOf(lastNext) : -1;
+    const next = at >= 0 ? left.find((r) => rows.indexOf(r) > at) : left.find((r) => r.getBoundingClientRect().top > top);
+    lastNext = next || left[0];
+    blink(lastNext);
+  }
+  function hideAllAgain() {
+    const id = STORIES[cur].id, n = (opened[id] || []).length;
+    if (n > 3 && !confirm(`Ẩn lại hết ${n} cụm đã mở?`)) return;
+    delete opened[id];
+    localStorage.setItem("pstories-open", JSON.stringify(opened));
+    lastNext = null;
+    paintOpened();
+    const first = listRows()[0];
+    if (first) blink(first);
   }
 
   function focusTarget(t) {
@@ -529,10 +581,12 @@
     }
 
     // Bottom list: click meaning cell or card in Hide VI mode to peek
+    const hb = ev.target.closest("[data-h]");
+    if (hb) { if (hb.dataset.h === "next") nextClosed(); else hideAllAgain(); return; }
     const peekCell = ev.target.closest("td.pvi-c");
-    if (peekCell && hideViList) { peekCell.classList.toggle("peek"); return; }
+    if (peekCell && hideViList) { toggleOpened(peekCell.closest(".nwr")); return; }
     const peekCard = ev.target.closest(".wcard");
-    if (peekCard && hideViList && !ev.target.closest("button, [data-jump]")) { peekCard.classList.toggle("peek"); return; }
+    if (peekCard && hideViList && !ev.target.closest("button, [data-jump]")) { toggleOpened(peekCard); return; }
 
     // Listen tap mode: tapping a sentence reads from that sentence
     if (listenMode) {
@@ -568,8 +622,7 @@
     else if (ev.key === "ArrowUp" && i > 0) { ev.preventDefault(); rows[i - 1].focus(); }
     else if (ev.key === " ") {
       ev.preventDefault();
-      const c = row.querySelector("td.pvi-c") || row;
-      c.classList.toggle("peek");
+      toggleOpened(row);
     } else if (ev.key === "Enter") {
       ev.preventDefault();
       const j = row.querySelector("[data-jump]");
@@ -583,7 +636,7 @@
     backRow = null;
     $("backBtn").hidden = true;
     closeSheet();
-    r.scrollIntoView({ block: "center" });
+    blink(r);
     r.focus({ preventScroll: true });
     return true;
   }
