@@ -1,7 +1,8 @@
 // Offline Service Worker for English Phrases (Dictionary + Stories)
-const BUILD = "b4338de479";
+const BUILD = "97dbb5df79";
 const APP_CACHE = "phrases-app-" + BUILD;
 const AUDIO_CACHE = "phrases-audio-v1";
+const SCOPE = new URL("./", self.location).pathname;
 const APP_FILES = [
   "./",
   "./index.html",
@@ -14,7 +15,10 @@ const APP_FILES = [
   "./data.js",
   "./stories-data.js",
   "./manifest.webmanifest",
-  "./icon.svg"
+  "./icon.svg",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./icon-maskable-512.png"
 ];
 
 self.addEventListener("install", (ev) => {
@@ -35,6 +39,27 @@ self.addEventListener("fetch", (ev) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
+  // Reuse the 8,662-word dictionary data.js already cached on this device (stale-while-revalidate)
+  if (url.pathname.endsWith("/english-words-dictionary/data.js")) {
+    ev.respondWith(
+      caches.match(req, { ignoreSearch: true }).then((hit) => {
+        const net = fetch(req).then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(APP_CACHE).then((c) => c.put(req, clone)).catch(() => {});
+          }
+          return res;
+        });
+        if (hit) { ev.waitUntil(net.catch(() => {})); return hit; }
+        return net;
+      })
+    );
+    return;
+  }
+
+  // Only manage files inside this site's scope (leave /english-words-dictionary/audio/*.mp3 to reader.js + dict-audio-v1)
+  if (!url.pathname.startsWith(SCOPE)) return;
+
   // Phrase audio: cache-first
   if (/\/audio\/[^/]+\.mp3$/.test(url.pathname)) {
     ev.respondWith(
@@ -50,15 +75,13 @@ self.addEventListener("fetch", (ev) => {
   }
 
   // App files: network-first, fallback to cache
-  if (url.pathname.startsWith(new URL("./", self.registration.scope).pathname)) {
-    ev.respondWith(
-      fetch(req).then((res) => {
-        if (res.ok) {
-          const clone = res.clone();
-          caches.open(APP_CACHE).then((c) => c.put(req, clone)).catch(() => {});
-        }
-        return res;
-      }).catch(() => caches.match(req))
-    );
-  }
+  ev.respondWith(
+    fetch(req).then((res) => {
+      if (res.ok) {
+        const clone = res.clone();
+        caches.open(APP_CACHE).then((c) => c.put(req, clone)).catch(() => {});
+      }
+      return res;
+    }).catch(() => caches.match(req, { ignoreSearch: true }))
+  );
 });
