@@ -257,6 +257,7 @@
       `</div>`;
 
     const showParaVi = viMode === "para";
+    $("viMode").hidden = !st.paras.some((p) => p.vi); // no translation yet: no VI button
     for (const para of st.paras) {
       let sHtml = "";
       for (let i = 0; i < para.sents.length; i++) {
@@ -270,8 +271,8 @@
         const sviHtml = s.vi ? `<span class="svi">${esc(s.vi)}</span>` : "";
         sHtml += `<span class="s-wrap">${sentSpan}${sviHtml}</span>` + (i < para.sents.length - 1 ? " " : "");
       }
-      html += `<p data-pi="${para.i}">${sHtml}<button type="button" class="vib${showParaVi ? " on" : ""}" data-pi="${para.i}" title="Show/hide paragraph Vietnamese">VI</button></p>`;
-      html += `<div class="pvi" data-pvi="${para.i}"${showParaVi ? "" : " hidden"}>${esc(para.vi)}</div>`;
+      html += `<p data-pi="${para.i}">${sHtml}${para.vi ? `<button type="button" class="vib${showParaVi ? " on" : ""}" data-pi="${para.i}" title="Show/hide paragraph Vietnamese">VI</button>` : ""}</p>`;
+      if (para.vi) html += `<div class="pvi" data-pvi="${para.i}"${showParaVi ? "" : " hidden"}>${esc(para.vi)}</div>`;
     }
 
     // Bottom Phrases section (List | Cards)

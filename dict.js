@@ -150,7 +150,7 @@
     if (!occ.length) return `<div class="st"><div class="sth">Not in any story yet.</div></div>`;
     const rows = occ.map((o) => {
       const href = `${STORIES_PAGE}#${encodeURIComponent(o.sid)}?s=${o.n}&p=${encodeURIComponent(e.id)}`;
-      return `<a class="sl" href="${href}"><span class="sid">${esc(o.sid)}</span>${highlightSurface(o.en, o.sf)}<span class="sl-vi">${esc(o.vi)}</span></a>`;
+      return `<a class="sl" href="${href}"><span class="sid">${esc(o.sid)}</span>${highlightSurface(o.en, o.sf)}${o.vi ? `<span class="sl-vi">${esc(o.vi)}</span>` : ""}</a>`;
     }).join("");
     return `<div class="st"><div class="sth">In <b>${occ.length}</b> ${occ.length === 1 ? "story sentence" : "story sentences"}:</div>${rows}</div>`;
   }
