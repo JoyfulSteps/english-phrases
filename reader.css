@@ -21,8 +21,8 @@
   --trap: #b42318;
   --trap-bg: #fef3f2;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+@media screen {
+  :root[data-theme="dark"] {
     --fg: #e8ecf0;
     --def-fg: #adb6c2;
     --muted: #9aa4ae;

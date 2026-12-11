@@ -18,8 +18,8 @@
   --size: 15px;
   --bar: 52px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+@media screen {
+  :root[data-theme="dark"] {
     --fg: #edf0f2;
     --soft: #a5afb8;
     --line: #3e454c;
@@ -244,3 +244,11 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 6px; paddi
   padding: 7px 14px; border-radius: 8px; font-size: 14px; z-index: 20; max-width: 90vw;
 }
 [hidden] { display: none !important; }
+
+/* ---------- theme: Auto / Light / Dark ---------- */
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; }
+.seg button + button { margin-left: -1px; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }

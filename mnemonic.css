@@ -1,6 +1,6 @@
 /* Memory hooks, shared by the phrase dictionary and the story reader (see mnemonic.js). */
 :root { --mn-accent: #0f766e; --mn-tint: #e6f4f1; --mn-soft: #525a62; }
-@media (prefers-color-scheme: dark) { :root { --mn-accent: #5eead4; --mn-tint: #133532; --mn-soft: #a5afb8; } }
+@media screen { :root[data-theme="dark"] { --mn-accent: #5eead4; --mn-tint: #133532; --mn-soft: #a5afb8; } }
 
 .mn { display: flex; gap: 8px; align-items: flex-start; font-family: "Segoe UI", Roboto, "Noto Sans", system-ui, sans-serif; }
 .mn[hidden] { display: none; }
