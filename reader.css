@@ -8,6 +8,9 @@
   --vi-bg: #f1efe6;
   --hl: #0f766e;
   --hl-bg: #e4f4f1;
+  --btn-on-bg: #0f766e;
+  --btn-on-fg: #ffffff;
+  --btn-on-bd: #0f766e;
   --rare-line: #8c6d1f;
   --mark: #ffe58a;
   --target: #fff5cc;
@@ -29,6 +32,9 @@
     --vi-bg: #22272c;
     --hl: #5eead4;
     --hl-bg: #133532;
+    --btn-on-bg: #115e59;
+    --btn-on-fg: #f0fdfa;
+    --btn-on-bd: #2dd4bf;
     --rare-line: #d4a72c;
     --mark: #6b5610;
     --target: #3a3214;
@@ -65,7 +71,7 @@ select, button, .navlink {
   text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
 }
 button:hover, .navlink:hover { background: var(--vi-bg); }
-button.on { background: var(--hl); color: var(--bg); border-color: var(--hl); font-weight: 600; }
+button.on { background: var(--btn-on-bg); color: var(--btn-on-fg); border-color: var(--btn-on-bd); font-weight: 600; }
 .navlink { border-color: var(--hl); color: var(--hl); font-weight: 600; }
 
 #pick { max-width: min(100%, 340px); text-align: left; }
@@ -139,9 +145,13 @@ body.cloze-full .ph.shown, body.cloze-blind .ph.shown .gap {
 /* Per-sentence & per-paragraph Vietnamese */
 .vib {
   font: 600 11px system-ui, sans-serif; padding: 1px 6px; margin-left: 6px;
-  color: var(--muted); vertical-align: 2px;
+  color: var(--muted); background: var(--card); vertical-align: 2px;
 }
-.vib.on { color: var(--hl); border-color: var(--hl); }
+button.vib.on {
+  background: var(--hl-bg);
+  color: var(--hl);
+  border-color: var(--hl);
+}
 .pvi {
   font: 15px/1.6 system-ui, sans-serif; color: var(--muted);
   background: var(--vi-bg); border-radius: 7px;
