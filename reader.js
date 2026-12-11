@@ -318,7 +318,7 @@
       return `<div class="wcards">` + list.map((e) => {
         const reg = e.r && e.r !== "neutral" ? `<span class="bd bd-${e.r}">${e.r}</span>` : "";
         const rare = e.f === "rare" ? `<span class="bd bd-rare">rare</span>` : "";
-        const hook = e.mn ? `<div class="mn">${(e.mn.h || []).map(([k, g]) => `<b>${esc(k)}</b>${g ? ` <i>${esc(g)}</i>` : ""}`).join(" · ")} → ${esc(e.mn.ht)}</div>` : "";
+        const hook = e.mn ? `<div class="mn">${window.PhraseHook.inner(e.mn)}</div>` : "";
         return `<article class="wcard nwr" tabindex="0" data-pid="${esc(e.id)}">` +
           `<div class="wc-top">` +
             `<span class="hw" role="button" data-jump="${esc(e.id)}">${esc(e.p)}</span>` +
@@ -411,7 +411,7 @@
 
     const reg = e.r && e.r !== "neutral" ? `<span class="bd bd-${e.r}">${e.r}</span>` : "";
     const rare = e.f === "rare" ? `<span class="bd bd-rare">rare</span>` : "";
-    const hook = e.mn ? `<div class="mn">${(e.mn.h || []).map(([k, g]) => `<b>${esc(k)}</b>${g ? ` <i>${esc(g)}</i>` : ""}`).join(" · ")} → ${esc(e.mn.ht)}</div>` : "";
+    const hook = e.mn ? `<div class="mn">${window.PhraseHook.inner(e.mn)}</div>` : "";
     const cam = "https://dictionary.cambridge.org/dictionary/english/" + encodeURIComponent((e.tts || e.p).toLowerCase().replace(/\s+/g, "-"));
     const compWords = [...new Set((e.tts || e.p).toLowerCase().match(/[a-z]+/g) || [])].filter((w) => w.length > 2 && !STOPWORDS.has(w)).slice(0, 3);
     const compLinks = compWords.map((w) => ext(WORD_DICT_PAGE + "#q=" + encodeURIComponent(w), "Word: " + w)).join("");

@@ -1,0 +1,23 @@
+/* Memory hooks, shared by the phrase dictionary and the story reader (see mnemonic.js). */
+:root { --mn-accent: #0f766e; --mn-tint: #e6f4f1; --mn-soft: #525a62; }
+@media (prefers-color-scheme: dark) { :root { --mn-accent: #5eead4; --mn-tint: #133532; --mn-soft: #a5afb8; } }
+
+.mn { display: flex; gap: 8px; align-items: flex-start; font-family: "Segoe UI", Roboto, "Noto Sans", system-ui, sans-serif; }
+.mn[hidden] { display: none; }
+.mn-t { flex: 1; min-width: 0; }
+.mn-t p { margin: 0; line-height: 2; }
+.mn-pic { width: 38px; height: 38px; flex: none; margin-top: 4px; }
+.mn-emo { width: 38px; flex: none; margin-top: 9px; font-size: 26px; line-height: 1; text-align: center; }
+.mn-pic .ln { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.mn-pic .dot { fill: var(--mn-accent); }
+.mn-pic .ghost { fill: none; stroke: var(--mn-accent); stroke-width: 1.6; stroke-dasharray: 2.5 2.5; }
+.mn-pic .fill { fill: var(--mn-accent); opacity: .85; }
+.mn-pic .rest { fill: none; stroke: var(--mn-accent); stroke-width: 3; stroke-linecap: round; }
+.mn ruby {
+  ruby-position: over; ruby-align: center;
+  background: linear-gradient(var(--mn-tint), var(--mn-tint)) 0 100% / 100% 1.35em no-repeat;
+  border-radius: 3px; padding: 0 2px;
+}
+.mn rt { font-size: 11.5px; font-weight: 700; line-height: 1.1; color: var(--mn-accent); letter-spacing: 0; }
+.mn .mn-m { font-weight: 700; letter-spacing: 0; }
+.mn-fam { font-size: .9em; line-height: 1.35; color: var(--mn-soft); }

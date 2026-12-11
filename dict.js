@@ -142,8 +142,7 @@
 
   function hookHtml(e, show) {
     if (!e.mn) return "";
-    const parts = (e.mn.h || []).map(([k, g]) => `<b>${esc(k)}</b>${g ? ` <i>${esc(g)}</i>` : ""}`).join(" · ");
-    return `<div class="mn" data-vi="${esc(e.id)}"${show ? "" : " hidden"}>${parts ? parts + " → " : ""}${esc(e.mn.ht)}</div>`;
+    return `<div class="mn" data-vi="${esc(e.id)}"${show ? "" : " hidden"}>${window.PhraseHook.inner(e.mn)}</div>`;
   }
 
   function storiesHtml(e) {

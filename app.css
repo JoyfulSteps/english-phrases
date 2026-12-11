@@ -171,9 +171,7 @@ main {
 
 .def { margin-top: 2px; }
 .vi { color: var(--accent); font-weight: 600; margin-top: 2px; padding-left: 10px; }
-.mn { font-size: .88em; margin-top: 2px; padding-left: 10px; color: var(--fg); }
-.mn b { font-weight: 700; letter-spacing: .02em; }
-.mn i { font-style: normal; color: var(--soft); }
+.mn { font-size: .95em; margin-top: 4px; padding-left: 6px; color: var(--fg); }
 .ex { font-style: italic; color: var(--soft); padding-left: 10px; margin-top: 2px; font-size: .94em; }
 .ex-vi { font-size: .88em; color: var(--soft); padding-left: 10px; margin-top: 1px; }
 .alt { font-size: .88em; color: var(--soft); padding-left: 10px; margin-top: 2px; }
