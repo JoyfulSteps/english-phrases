@@ -14,7 +14,8 @@
   const index = window.PhraseSearch.createIndex(items);
 
   const ON_WEB = /github\.io$/.test(location.hostname);
-  const WORD_DICT_PAGE = ON_WEB ? "/english-words-dictionary/" : "../../typing-app/exports/dictionary/site/index.html";
+  const WORD_DICT_PAGE = ON_WEB ? "/english-words-dictionary/" : "../../../typing-app/exports/dictionary/site/index.html";
+  const STORIES_PAGE = ON_WEB ? "../stories/" : "../stories/index.html";
   const AUDIO_CACHE = "phrases-audio-v1";
 
   const GROUP_LABELS = {
@@ -110,7 +111,7 @@
       return;
     }
     markPlaying(btn);
-    const url = new URL("audio/" + e.s + ".mp3", location.href).href;
+    const url = new URL("../audio/" + e.s + ".mp3", location.href).href;
     let src = url;
     if (window.caches && location.protocol.startsWith("http")) {
       try {
@@ -149,7 +150,7 @@
     const occ = e.occ || [];
     if (!occ.length) return `<div class="st"><div class="sth">Not in any story yet.</div></div>`;
     const rows = occ.map((o) => {
-      const href = `stories.html#${encodeURIComponent(o.sid)}?s=${o.n}&p=${encodeURIComponent(e.id)}`;
+      const href = `${STORIES_PAGE}#${encodeURIComponent(o.sid)}?s=${o.n}&p=${encodeURIComponent(e.id)}`;
       return `<a class="sl" href="${href}"><span class="sid">${esc(o.sid)}</span>${highlightSurface(o.en, o.sf)}<span class="sl-vi">${esc(o.vi)}</span></a>`;
     }).join("");
     return `<div class="st"><div class="sth">In <b>${occ.length}</b> ${occ.length === 1 ? "story sentence" : "story sentences"}:</div>${rows}</div>`;
@@ -431,7 +432,7 @@
     const cache = await caches.open(AUDIO_CACHE);
     let ok = 0;
     for (let i = 0; i < withAudio.length; i++) {
-      const url = new URL("audio/" + withAudio[i].s + ".mp3", location.href).href;
+      const url = new URL("../audio/" + withAudio[i].s + ".mp3", location.href).href;
       if (!(await cache.match(url))) {
         try { const r = await fetch(url); if (r.ok) { await cache.put(url, r); ok++; } } catch {}
       } else { ok++; }
@@ -472,7 +473,7 @@
 
   // Register SW
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
   }
 
   setShowAll(showAllVi);

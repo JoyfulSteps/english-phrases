@@ -15,8 +15,9 @@
 
   // Same-origin link to the user's 8,662-word dictionary on GitHub Pages, or relative path locally
   const ON_WEB = /github\.io$/.test(location.hostname);
-  const WORD_DICT_BASE = ON_WEB ? "/english-words-dictionary/" : "../../typing-app/exports/dictionary/site/";
+  const WORD_DICT_BASE = ON_WEB ? "/english-words-dictionary/" : "../../../typing-app/exports/dictionary/site/";
   const WORD_DICT_PAGE = ON_WEB ? "/english-words-dictionary/" : WORD_DICT_BASE + "index.html";
+  const PHRASE_DICT_PAGE = ON_WEB ? "../dict/" : "../dict/index.html";
   const WORD_AUDIO_CACHE = "dict-audio-v1";
   const PHRASE_AUDIO_CACHE = "phrases-audio-v1";
 
@@ -162,7 +163,7 @@
 
   function playPhraseAudio(e, btn) {
     if (!e.has_audio) { sayText(e.tts || e.p, btn); return; }
-    const url = new URL("audio/" + e.s + ".mp3", location.href).href;
+    const url = new URL("../audio/" + e.s + ".mp3", location.href).href;
     playCachedMp3(url, PHRASE_AUDIO_CACHE, e.tts || e.p, btn);
   }
 
@@ -318,26 +319,33 @@
         const reg = e.r && e.r !== "neutral" ? `<span class="bd bd-${e.r}">${e.r}</span>` : "";
         const rare = e.f === "rare" ? `<span class="bd bd-rare">rare</span>` : "";
         const hook = e.mn ? `<div class="mn">${(e.mn.h || []).map(([k, g]) => `<b>${esc(k)}</b>${g ? ` <i>${esc(g)}</i>` : ""}`).join(" · ")} → ${esc(e.mn.ht)}</div>` : "";
-        return `<div class="wcard nwr" tabindex="0" data-pid="${esc(e.id)}">` +
-          `<div><span class="hw" role="button" data-jump="${esc(e.id)}">${esc(e.p)}</span> ` +
-          `${e.i ? `<span class="ipa">/${esc(e.i)}/</span> ` : ""}` +
-          `<button type="button" class="play" data-play-p="${esc(e.id)}" title="Listen">🔊</button> ` +
-          `<span class="bd">${esc(e.st || e.g)}</span> ${reg} ${rare}</div>` +
-          `<div class="vi">${esc(e.vi)}</div>${hook}` +
+        return `<article class="wcard nwr" tabindex="0" data-pid="${esc(e.id)}">` +
+          `<div class="wc-top">` +
+            `<span class="hw" role="button" data-jump="${esc(e.id)}">${esc(e.p)}</span>` +
+            `<button type="button" class="play" data-play-p="${esc(e.id)}" aria-label="Listen" title="Listen">🔊</button>` +
+            `${e.i ? `<span class="ipa">/${esc(e.i)}/</span>` : ""}` +
+            `<span class="wc-tags"><span class="bd">${esc(e.st || e.g)}</span>${reg}${rare}</span>` +
+          `</div>` +
+          `<div class="vi"><span>${esc(e.vi)}</span></div>` +
+          hook +
           `${e.def ? `<div class="def">${esc(e.def)}</div>` : ""}` +
-          `${e.trap ? `<div class="trap">⚠ ${esc(e.trap)}</div>` : ""}` +
-          `</div>`;
+          `${e.alt ? `<div class="alt">↔ <b>${esc(e.alt)}</b></div>` : ""}` +
+          `${e.trap ? `<div class="trap"><span class="trap-ic" aria-hidden="true">⚠</span><span>${esc(e.trap)}</span></div>` : ""}` +
+          `</article>`;
       }).join("") + `</div>`;
     }
-    return `<table><tbody>` + list.map((e) => {
-      const reg = e.r && e.r !== "neutral" ? ` · ${e.r}` : "";
-      const rare = e.f === "rare" ? ` · rare` : "";
-      return `<tr class="nwr" tabindex="0" data-pid="${esc(e.id)}">` +
-        `<td class="pw" role="button" data-jump="${esc(e.id)}">${esc(e.p)}</td>` +
-        `<td class="pm">${esc(e.st || e.g)}${esc(reg)}${esc(rare)}</td>` +
-        `<td class="pvi-c" role="button"><span>${esc(e.vi)}</span></td>` +
-        `</tr>`;
-    }).join("") + `</tbody></table>`;
+    return `<div class="plist">` + list.map((e) => {
+      const reg = e.r && e.r !== "neutral" ? `<span class="bd bd-${e.r}">${e.r}</span>` : "";
+      const rare = e.f === "rare" ? `<span class="bd bd-rare">rare</span>` : "";
+      return `<div class="plist-row nwr" tabindex="0" data-pid="${esc(e.id)}">` +
+        `<div class="pl-main">` +
+          `<span class="pl-hw" role="button" data-jump="${esc(e.id)}">${esc(e.p)}</span>` +
+          `<button type="button" class="play-sm" data-play-p="${esc(e.id)}" aria-label="Listen" title="Listen">🔊</button>` +
+          `<span class="pl-tags"><span class="bd">${esc(e.st || e.g)}</span>${reg}${rare}</span>` +
+        `</div>` +
+        `<div class="pl-vi" role="button"><span>${esc(e.vi)}</span></div>` +
+        `</div>`;
+    }).join("") + `</div>`;
   }
 
   function refreshBottom() {
@@ -398,21 +406,6 @@
     }
   }
 
-  function sentenceBoxHtml(sentNum) {
-    const found = sentenceByNum(STORIES[cur], sentNum);
-    if (!found) return "";
-    const { s } = found;
-    const gt = "https://translate.google.com/?sl=en&tl=vi&op=translate&text=" + encodeURIComponent(s.en);
-    const ai = "https://claude.ai/new?q=" + encodeURIComponent(
-      "Giải thích câu tiếng Anh này cho người học IELTS 7.0, trả lời ngắn gọn bằng tiếng Việt (nghĩa tự nhiên, cấu trúc ngữ pháp, collocation/phrasal verb đáng nhớ):\n\n\"" + s.en + "\""
-    );
-    return `<div class="sen">` +
-      `<q>${esc(s.en)}</q>` +
-      (s.vi ? `<div class="sen-vi">${esc(s.vi)}</div>` : "") +
-      `<div class="more">${ext(gt, "Google Translate (sentence)")}${ext(ai, "Ask AI")}</div>` +
-      `</div>`;
-  }
-
   function showPhrase(pid, el, sentNum, autoplay) {
     const e = phraseById.get(pid);
     if (!e) return;
@@ -433,17 +426,17 @@
     const html = `<div class="ent">` +
       `<div class="hd"><span class="hw">${esc(e.p)}</span>` +
       (e.i ? `<span class="ipa">/${esc(e.i)}/</span>` : "") +
-      `<button type="button" class="play" id="sheetPlayP">🔊</button>` +
+      `<button type="button" class="play" id="sheetPlayP" aria-label="Listen">🔊</button>` +
       `<span class="bd">${esc(e.st || e.g)}</span>${reg}${rare}</div>` +
       `<div class="vi">${esc(e.vi)}</div>` +
       hook +
       (e.def ? `<div class="def">${esc(e.def)}</div>` : "") +
       (e.ex ? `<div class="ex">${esc(e.ex)}</div>` : "") +
       (e.alt ? `<div class="alt">↔ <b>${esc(e.alt)}</b></div>` : "") +
-      (e.trap ? `<div class="trap">⚠ ${esc(e.trap)}</div>` : "") +
+      (e.trap ? `<div class="trap"><span class="trap-ic" aria-hidden="true">⚠</span><span>${esc(e.trap)}</span></div>` : "") +
       alsoHtml +
-      `<div class="more"><a href="index.html#p=${encodeURIComponent(e.id)}">Phrase Dictionary</a>${ext(cam, "Cambridge")}${compLinks}</div>` +
-      `</div>` + sentenceBoxHtml(sentNum);
+      `<div class="more"><a href="${PHRASE_DICT_PAGE}#p=${encodeURIComponent(e.id)}">Phrase Dictionary</a>${ext(cam, "Cambridge")}${compLinks}</div>` +
+      `</div>`;
 
     openSheet(html, el);
     const pb = $("sheetPlayP");
@@ -480,7 +473,7 @@
         return `<div class="ent"><div class="hd"><span class="hw">${esc(e.w)}</span>` +
           (e.i ? `<span class="ipa">/${esc(e.i)}/</span>` : "") +
           (e.p ? `<span class="bd">${esc(e.p)}</span>` : "") +
-          `<button type="button" class="play" data-old-e="${idx}">🔊</button>${from}</div>` +
+          `<button type="button" class="play" data-old-e="${idx}" aria-label="Listen">🔊</button>${from}</div>` +
           (e.vi ? `<div class="vi">${esc(e.vi)}</div>` : "") + hook +
           (e.def ? `<div class="def">${esc(e.def)}</div>` : "") +
           (e.x ? `<div class="ex">${esc(e.x)}</div>` : "") +
@@ -488,7 +481,6 @@
           `${ext(WORD_DICT_PAGE + "#q=" + encodeURIComponent(e.w), "Words Dictionary")}${ext(cam, "Cambridge")}</div></div>`;
       }).join("");
     }
-    html += sentenceBoxHtml(sentNum);
     openSheet(html, el);
 
     sheetBody.querySelectorAll("[data-old-e]").forEach((btn) => {
@@ -540,7 +532,7 @@
     }
 
     // Bottom list: click meaning cell or card in Hide VI mode to peek
-    const peekCell = ev.target.closest("td.pvi-c");
+    const peekCell = ev.target.closest(".pl-vi");
     if (peekCell && hideViList) { peekCell.classList.toggle("peek"); return; }
     const peekCard = ev.target.closest(".wcard");
     if (peekCard && hideViList && !ev.target.closest("button, [data-jump]")) { peekCard.classList.toggle("peek"); return; }
@@ -562,10 +554,10 @@
       return;
     }
 
-    // Tapping any regular single word -> 8,662-word dictionary
+    // Tapping any regular single word -> 8,662-word dictionary (autoplay Jon's cached audio)
     const wEl = ev.target.closest(".w");
     if (wEl) {
-      showWord(wEl.textContent, wEl, +wEl.dataset.s, false);
+      showWord(wEl.textContent, wEl, +wEl.dataset.s, true);
     }
   });
 
@@ -579,7 +571,7 @@
     else if (ev.key === "ArrowUp" && i > 0) { ev.preventDefault(); rows[i - 1].focus(); }
     else if (ev.key === " ") {
       ev.preventDefault();
-      const c = row.querySelector("td.pvi-c") || row;
+      const c = row.querySelector(".pl-vi") || row;
       c.classList.toggle("peek");
     } else if (ev.key === "Enter") {
       ev.preventDefault();
@@ -750,7 +742,7 @@
   });
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
   }
 
   const init = parseHash();
