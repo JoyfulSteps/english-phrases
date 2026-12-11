@@ -334,18 +334,14 @@
           `</article>`;
       }).join("") + `</div>`;
     }
-    return `<div class="plist">` + list.map((e) => {
-      const reg = e.r && e.r !== "neutral" ? `<span class="bd bd-${e.r}">${e.r}</span>` : "";
-      const rare = e.f === "rare" ? `<span class="bd bd-rare">rare</span>` : "";
-      return `<div class="plist-row nwr" tabindex="0" data-pid="${esc(e.id)}">` +
-        `<div class="pl-main">` +
-          `<span class="pl-hw" role="button" data-jump="${esc(e.id)}">${esc(e.p)}</span>` +
-          `<button type="button" class="play-sm" data-play-p="${esc(e.id)}" aria-label="Listen" title="Listen">🔊</button>` +
-          `<span class="pl-tags"><span class="bd">${esc(e.st || e.g)}</span>${reg}${rare}</span>` +
-        `</div>` +
-        `<div class="pl-vi" role="button"><span>${esc(e.vi)}</span></div>` +
-        `</div>`;
-    }).join("") + `</div>`;
+    return `<div class="ptbl-wrap"><table class="ptbl"><thead><tr><th class="col-p">Phrase</th><th class="col-v">Meaning</th></tr></thead><tbody>` + list.map((e) => {
+      const reg = e.r && e.r !== "neutral" ? ` · ${e.r}` : "";
+      const rare = e.f === "rare" ? ` · rare` : "";
+      return `<tr class="nwr" tabindex="0" data-pid="${esc(e.id)}">` +
+        `<td class="pw"><div class="pw-top"><span class="pw-txt" role="button" data-jump="${esc(e.id)}">${esc(e.p)}</span><button type="button" class="play-sm" data-play-p="${esc(e.id)}" aria-label="Listen" title="Listen">🔊</button></div><div class="pm">${esc(e.st || e.g)}${esc(reg)}${esc(rare)}</div></td>` +
+        `<td class="pvi-c" role="button"><span>${esc(e.vi)}</span></td>` +
+        `</tr>`;
+    }).join("") + `</tbody></table></div>`;
   }
 
   function refreshBottom() {
@@ -532,7 +528,7 @@
     }
 
     // Bottom list: click meaning cell or card in Hide VI mode to peek
-    const peekCell = ev.target.closest(".pl-vi");
+    const peekCell = ev.target.closest("td.pvi-c");
     if (peekCell && hideViList) { peekCell.classList.toggle("peek"); return; }
     const peekCard = ev.target.closest(".wcard");
     if (peekCard && hideViList && !ev.target.closest("button, [data-jump]")) { peekCard.classList.toggle("peek"); return; }
@@ -571,7 +567,7 @@
     else if (ev.key === "ArrowUp" && i > 0) { ev.preventDefault(); rows[i - 1].focus(); }
     else if (ev.key === " ") {
       ev.preventDefault();
-      const c = row.querySelector(".pl-vi") || row;
+      const c = row.querySelector("td.pvi-c") || row;
       c.classList.toggle("peek");
     } else if (ev.key === "Enter") {
       ev.preventDefault();
