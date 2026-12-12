@@ -447,7 +447,12 @@
     if (t === "scales") { renderScales(); bar(); return; }
 
     // A search looks through phrases and patterns together
-    const hits = index.search(q, { kind: t === "patterns" ? "pat" : t === "words" ? "word" : q ? "" : "phr", ...Object.fromEntries(show.map((x) => [FILTERS[x], cur[FILTERS[x]]])), savedOnly, savedSet: saved });
+    let hits = index.search(q, { kind: t === "patterns" ? "pat" : t === "words" ? "word" : q ? "" : "phr", ...Object.fromEntries(show.map((x) => [FILTERS[x], cur[FILTERS[x]]])), savedOnly, savedSet: saved });
+    let elsewhere = false;
+    if (q && !hits.length && !savedOnly) { // nothing on this tab or under these filters: look everywhere
+      hits = index.search(q, {});
+      elsewhere = hits.length > 0;
+    }
     scope = hits.map((h) => items[h.idx].id);
     bar();
     $("fCount").textContent = String(hits.length);
@@ -460,7 +465,7 @@
 
     currentHits = hits;
     renderedCount = 0;
-    list.innerHTML = (t === "words" && !q ? `<p class="lead key">Từ khóa trên thẻ, kèm cách nói khác và các cụm đi với nó. Muốn tra nghĩa kỹ thì dùng Word dictionary.</p>` : "") + (t === "patterns" && !q ? `<p class="lead key"><b>S</b> chủ ngữ · <b>V</b> động từ · <b>V2</b> quá khứ · <b>V3</b> phân từ (done, made) · <b>N</b> danh từ · <b>adj</b> tính từ · <b>sb</b> ai đó · <b>sth</b> cái gì đó</p>` : "") +
+    list.innerHTML = (elsewhere ? `<p class="lead key">Không có trong mục đang chọn. Đây là kết quả ở các mục khác.</p>` : "") + (t === "words" && !q ? `<p class="lead key">Từ khóa trên thẻ, kèm cách nói khác và các cụm đi với nó. Muốn tra nghĩa kỹ thì dùng Word dictionary.</p>` : "") + (t === "patterns" && !q ? `<p class="lead key"><b>S</b> chủ ngữ · <b>V</b> động từ · <b>V2</b> quá khứ · <b>V3</b> phân từ (done, made) · <b>N</b> danh từ · <b>adj</b> tính từ · <b>sb</b> ai đó · <b>sth</b> cái gì đó</p>` : "") +
       `<div class="cols" id="colsRoot"></div>`;
     const cols = $("colsRoot");
     if (forceAll === true) {
