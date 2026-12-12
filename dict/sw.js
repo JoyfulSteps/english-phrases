@@ -1,5 +1,5 @@
 // Offline Service Worker for Phrase Dictionary (/english-phrases/dict/)
-const BUILD = "e044aa67be";
+const BUILD = "f2da5d29bd";
 const APP_CACHE = "phrases-dict-" + BUILD;
 const AUDIO_CACHE = "phrases-audio-v1";
 const SITE_ROOT = new URL("../", self.location).pathname;

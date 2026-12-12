@@ -12,6 +12,18 @@
       .trim();
   }
 
+  // Course of a card or lesson code: V07-V-40 Voca · W05B20-S-Cloze-01, S-B20 Speaking · W1D4-P-06 Writing · W01B04 Grammar...
+  // W01B04-type codes are shared by four courses, so the card type decides; a bare code belongs to Grammar cards.
+  function courseOf(ref) {
+    if (/^V\d\d/.test(ref)) return "V";
+    const lesson = /^([SGLR])-B\d\d/.exec(ref);
+    if (lesson) return lesson[1];
+    if (/^W\d+D\d|^W00/.test(ref)) return "W";
+    const type = /^W\d\dB\d\d-([A-Z])-/.exec(ref);
+    if (type && "SLR".includes(type[1])) return type[1];
+    return "G";
+  }
+
   function cleanPhrase(s) {
     return fold(s).replace(/\[[^\]]+\]/g, "").replace(/\s+/g, " ").trim();
   }
@@ -23,10 +35,11 @@
       const viFold = fold(e.vi);
       const keysFold = (e.keys || []).map(fold);
       const defFold = fold(e.def);
-      const exFold = fold(e.ex);
+      const exFold = fold(e.ex + " " + (e.ex2 || ""));
+      const courses = new Set((e.refs || []).map((r) => courseOf(r)));
       const altFold = fold(e.alt);
       const trapFold = fold(e.trap);
-      const metaFold = fold([e.t, e.g, e.st, e.r, e.f, e.src].join(" "));
+      const metaFold = fold([e.t, e.g, e.st, e.r, e.f, e.src, (e.refs || []).join(" ")].join(" "));
       return {
         idx,
         e,
@@ -39,6 +52,7 @@
         altFold,
         trapFold,
         metaFold,
+        courses,
       };
     });
 
@@ -49,7 +63,12 @@
 
       for (const row of prepared) {
         const e = row.e;
+        if (f.kind === "pat" ? e.g !== "pat" : f.kind === "phr" && e.g === "pat") continue;
         if (f.group && f.group !== "all" && e.g !== f.group) continue;
+        if (f.fn && f.fn !== "all" && e.fn !== f.fn) continue;
+        if (f.tier && f.tier !== "all" && String(e.tier) !== String(f.tier)) continue;
+        if (f.skill && f.skill !== "all" && !((e.use || "") + (e.spot || "")).includes(f.skill)) continue;
+        if (f.src && f.src !== "all" && !row.courses.has(f.src)) continue;
         if (f.topic && f.topic !== "all" && e.t !== f.topic) continue;
         if (f.reg && f.reg !== "all" && e.r !== f.reg) continue;
         if (f.freq && f.freq !== "all" && e.f !== f.freq) continue;
@@ -109,16 +128,17 @@
         }
       }
 
-      if (q) {
-        out.sort((a, b) => b.score - a.score || a.idx - b.idx);
-      }
+      const tier = (h) => prepared[h.idx].e.tier || 2;
+      const real = (h) => prepared[h.idx].e.real || 0;
+      if (q) out.sort((a, b) => b.score - a.score || tier(a) - tier(b) || a.idx - b.idx);
+      else out.sort((a, b) => tier(a) - tier(b) || Math.min(real(b), 30) - Math.min(real(a), 30) || a.idx - b.idx);
       return out;
     }
 
     return { search, fold };
   }
 
-  const api = { createIndex, fold, cleanPhrase };
+  const api = { createIndex, fold, cleanPhrase, courseOf };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   } else {
