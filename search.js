@@ -52,6 +52,8 @@
         altFold,
         trapFold,
         metaFold,
+        al: (e.al || []).map(fold),
+        go: (e.go || []).map(fold),
         courses,
       };
     });
@@ -63,7 +65,7 @@
 
       for (const row of prepared) {
         const e = row.e;
-        if (f.kind === "pat" ? e.g !== "pat" : f.kind === "phr" && e.g === "pat") continue;
+        if (f.kind === "pat" ? e.g !== "pat" : f.kind === "word" ? e.g !== "word" : f.kind === "phr" && (e.g === "pat" || e.g === "word")) continue;
         if (f.group && f.group !== "all" && e.g !== f.group) continue;
         if (f.fn && f.fn !== "all" && e.fn !== f.fn) continue;
         if (f.tier && f.tier !== "all" && String(e.tier) !== String(f.tier)) continue;
@@ -96,6 +98,18 @@
         } else if (row.viFold.includes(q) || row.keysFold.some((k) => k.includes(q))) {
           score = 58;
           why = "vi";
+        } else if (row.al.includes(q)) {
+          score = 66;
+          why = "way";
+        } else if (row.go.includes(q)) {
+          score = 64;
+          why = "goes";
+        } else if (q.length > 2 && row.al.some((x) => x.includes(q))) {
+          score = 47;
+          why = "way";
+        } else if (q.length > 2 && row.go.some((x) => x.includes(q))) {
+          score = 45;
+          why = "goes";
         } else if (row.altFold.includes(q)) {
           score = 48;
           why = "alt";

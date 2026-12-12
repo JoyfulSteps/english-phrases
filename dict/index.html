@@ -89,6 +89,7 @@
 <nav id="tabs" aria-label="Sections">
   <button type="button" data-tab="learn">Learn</button>
   <button type="button" data-tab="phrases">Phrases</button>
+  <button type="button" data-tab="words">Words</button>
   <button type="button" data-tab="patterns">Patterns</button>
   <button type="button" data-tab="scales">Scales</button>
 </nav>
@@ -101,6 +102,7 @@
       <option value="1">1 · Common first</option>
       <option value="2">2 · For 6.0–7.0</option>
       <option value="3">3 · Less common</option>
+      <option value="4">4 · Rest of the cards</option>
     </select>
     <select id="fSkill" class="fsel" aria-label="Skill">
       <option value="all">All skills</option>
@@ -162,6 +164,14 @@
     <h2>Copy for AI</h2>
     <textarea id="copyText" rows="10" readonly></textarea>
     <div class="row"><span class="grow fine">Select all and copy into your AI chat.</span><button value="close">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="ask">
+  <form method="dialog" class="dlg">
+    <h2 id="askTitle"></h2>
+    <p id="askText" class="fine"></p>
+    <div class="row"><span class="grow"></span><button value="no" autofocus>Không</button><button value="yes" class="danger" id="askYes"></button></div>
   </form>
 </dialog>
 

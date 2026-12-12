@@ -258,7 +258,7 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 6px; paddi
   padding: 0 max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
 }
 #tabs button {
-  flex: 1 1 0; max-width: 150px; border: 0; border-radius: 0; background: none; padding: 0 4px;
+  flex: 1 1 auto; max-width: 150px; border: 0; border-radius: 0; background: none; padding: 0 4px;
   font-size: 14.5px; font-weight: 600; color: var(--soft); border-bottom: 3px solid transparent;
 }
 #tabs button[aria-current="true"] { color: var(--accent); border-bottom-color: var(--accent); }
@@ -277,6 +277,16 @@ button.bd-fn { min-height: 0; cursor: pointer; color: var(--accent); background:
 .refs span { display: inline-block; margin-right: 12px; }
 .refs a { color: var(--accent); }
 
+.ways { margin-top: 5px; padding-left: 10px; font-size: .92em; line-height: 1.55; }
+.way > i { font-style: normal; font-size: .84em; font-weight: 600; color: var(--soft); margin-right: 4px; }
+.way b { font-weight: 600; }
+.way button { border: 0; min-height: 0; padding: 0; color: var(--accent); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; text-align: left; }
+.way-b5 span { color: var(--soft); text-decoration: line-through; text-decoration-color: var(--trap); }
+.wmore { min-height: 28px; padding: 1px 9px; margin-top: 3px; font-size: 12px; color: var(--soft); }
+.danger { background: var(--trap); border-color: var(--trap); color: var(--bg); font-weight: 600; }
+.danger:hover { background: var(--trap); }
+#ask .row button { min-height: 44px; padding: 5px 18px; }
+
 /* ---------- VI→EN: closed = not remembered yet (amber), opened = remembered (green tick, dimmed, never removed) ---------- */
 .rc { padding-left: 12px; margin: 6px 0; border-bottom: 0; }
 .rc.todo { border-left: 6px solid var(--todo); background: var(--todo-bg); border-radius: 4px 8px 8px 4px; padding: 10px 12px; cursor: pointer; }
@@ -288,7 +298,7 @@ button.bd-fn { min-height: 0; cursor: pointer; color: var(--accent); background:
 .rc.done .w::before { content: "✓ "; color: var(--ok); }
 .rc.done:not(.cur) { opacity: .6; }   /* the one just opened stays bright while you read it */
 .rc.done:focus-within, .rc.done:hover { opacity: 1; }
-.undo { margin: 8px 0 0 10px; font-size: 13px; color: var(--todo); border-color: var(--todo); }
+.rc.done { cursor: pointer; }
 .seg.mode { margin: 4px 0 2px; }
 .seg.mode button { min-height: 40px; padding: 5px 18px; font-weight: 600; }
 .hbar {

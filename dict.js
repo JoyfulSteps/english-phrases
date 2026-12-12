@@ -17,6 +17,7 @@
   const WORD_DICT_PAGE = ON_WEB ? "/english-words-dictionary/" : "../../../typing-app/exports/dictionary/site/index.html";
   const STORIES_PAGE = ON_WEB ? "../stories/" : "../stories/index.html";
   const AUDIO_CACHE = "phrases-audio-v1";
+  const WORD_AUDIO = ON_WEB ? "/english-words-dictionary/audio/" : "../../../typing-app/exports/dictionary/site/audio/";
 
   const TOOLKIT = DATA.toolkit || [];
   const SCALES = DATA.scales || [];
@@ -62,8 +63,9 @@
   const openVi = new Set();
   const openStories = new Set();
   const openMore = new Set();
+  const openWays = new Set();
 
-  const TABS = ["learn", "phrases", "patterns", "scales"];
+  const TABS = ["learn", "phrases", "words", "patterns", "scales"];
   let tab = store.get("tab", "learn");
   if (!TABS.includes(tab)) tab = "learn";
   let curSet = null;            // an open starter set on the Learn tab
@@ -132,12 +134,12 @@
     if (window.speechSynthesis) window.speechSynthesis.cancel();
     player.pause();
     const say = example ? e.ex : e.tts || e.p;
-    if (example ? !e.exa : !e.has_audio) {
+    if (example ? !e.exa : !e.has_audio && !e.wa) {
       speakTTS(say, btn);
       return;
     }
     markPlaying(btn);
-    const url = new URL("../audio/" + (example ? "ex/" + e.id : e.s) + ".mp3", location.href).href;
+    const url = new URL(!example && e.wa ? WORD_AUDIO + e.wa + ".mp3" : "../audio/" + (example ? "ex/" + e.id : e.s) + ".mp3", location.href).href;
     let src = url;
     if (window.caches && location.protocol.startsWith("http")) {
       try {
@@ -156,6 +158,29 @@
     player.onerror = () => speakTTS(say, btn);
     player.src = src;
     player.play().catch((err) => { if (!err || err.name !== "AbortError") speakTTS(say, btn); });
+  }
+
+  // "Other ways" of one card are often a card of their own: those are links
+  const byText = new Map();
+  items.forEach((e, i) => { const k = window.PhraseSearch.cleanPhrase(e.p); if (!byText.has(k)) byText.set(k, i); });
+
+  // Everything the cards say around a phrase: other ways, what it goes with, what it replaces
+  function waysHtml(e) {
+    const rows = [["al", "Cách khác", 6], ["go", "Đi với", 5], ["b5", "Thay cho", 3]].filter(([f]) => e[f] && e[f].length || (f === "al" && e.alt));
+    if (!rows.length) return "";
+    const open = openWays.has(e.id);
+    let hidden = 0;
+    const html = rows.map(([f, label, n]) => {
+      const list = (e[f] || []).map((x) => {
+        const i = f === "b5" ? undefined : byText.get(window.PhraseSearch.cleanPhrase(x));
+        return i !== undefined && items[i].id !== e.id ? `<button type="button" data-a="goto" data-id="${esc(items[i].id)}">${esc(x)}</button>` : `<span>${esc(x)}</span>`;
+      });
+      if (f === "al" && e.alt) list.unshift(`<b>${esc(e.alt)}</b>`);
+      if (!open && list.length > n) hidden += list.length - n;
+      return `<div class="way way-${f}"><i>${label}</i> ${(open ? list : list.slice(0, n)).join(" · ")}</div>`;
+    }).join("");
+    const btn = hidden || open ? `<button type="button" class="wmore" data-a="ways" data-id="${esc(e.id)}">${open ? "Thu gọn" : `+ ${hidden} nữa`}</button>` : "";
+    return `<div class="ways">${html}${btn}</div>`;
   }
 
   // Card rendering
@@ -209,6 +234,7 @@
   const nameHtml = (e) => (e.g === "pat" ? esc(e.p).replace(/\[([^\]]*)\]/g, '<i class="slot">$1</i>') : esc(e.p));
 
   function moreHtml(e) {
+    if (e.g === "word") return refsHtml(e) + `<div class="acts"><a href="${esc(WORD_DICT_PAGE + "#q=" + encodeURIComponent(e.p))}" target="_blank" rel="noopener" data-win="ws_dict">Word dictionary</a><button type="button" data-a="copy" data-id="${esc(e.id)}">Copy for AI</button></div>`;
     if (e.g === "pat") return whereHtml(e) + `<div class="acts"><button type="button" data-a="copy" data-id="${esc(e.id)}">Copy for AI</button></div>`;
     const cam = "https://dictionary.cambridge.org/dictionary/english/" + encodeURIComponent((e.tts || e.p).toLowerCase().replace(/\s+/g, "-"));
     const gt = "https://translate.google.com/?sl=en&tl=vi&op=translate&text=" + encodeURIComponent(e.ex || e.tts || e.p);
@@ -242,10 +268,10 @@
     const occLen = (e.occ || []).length;
     const subLabel = SUBTYPE_LABELS[e.st] || e.st || e.g;
     const regBadge = e.r && e.r !== "neutral" ? `<span class="bd bd-${e.r}">${e.r}</span>` : "";
-    const rareBadge = e.tier === 3 ? `<span class="bd bd-rare" title="Level 3: less common">rare</span>` : "";
-    const oneBadge = e.tier === 1 ? `<span class="bd bd-one" title="Level 1: common, learn first">1</span>` : "";
+    const rareBadge = e.tier === 3 && e.g !== "word" ? `<span class="bd bd-rare" title="Level 3: less common">rare</span>` : "";
+    const oneBadge = e.tier === 1 && e.g !== "word" ? `<span class="bd bd-one" title="Level 1: common, learn first">1</span>` : "";
 
-    let s = `<article class="e${opened ? " rc done" : ""}" id="p-${esc(e.id)}" data-id="${esc(e.id)}">`;
+    let s = `<article class="e${opened ? " rc done" : ""}" id="p-${esc(e.id)}" data-id="${esc(e.id)}"${opened ? ' data-a="close" title="Chạm để ẩn lại"' : ""}>`;
     s += `<span class="tools">` +
       `<button type="button" data-a="play" data-id="${esc(e.id)}" aria-label="Listen" title="${e.has_audio ? "Listen (ElevenLabs)" : "Listen (browser voice)"}"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg></button>` +
       (occLen ? `<button type="button" data-a="story" data-id="${esc(e.id)}" class="${openStories.has(e.id) ? "on" : ""}" aria-label="In the stories" title="In the stories"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><span class="cnt">${occLen}</span></button>` : "") +
@@ -255,20 +281,19 @@
       `</span>`;
     s += `<div class="head"><span class="w${e.g === "pat" ? " pat" : ""}">${nameHtml(e)}</span>`;
     if (e.i) s += `<span class="ipa">/${esc(e.i)}/</span>`;
-    s += `<span class="badges">${oneBadge}${e.g === "pat" ? "" : `<span class="bd">${esc(subLabel)}</span>`}${regBadge}${rareBadge}` +
-      (e.fn && e.fn !== "name" && e.fn !== cur.fn ? `<button type="button" class="bd bd-fn" data-a="fn" data-id="${esc(e.id)}" title="Show all phrases for this">${esc(FN[e.fn])}</button>` : "") + `</span></div>`;
+    s += `<span class="badges">${oneBadge}${e.g === "pat" || e.g === "word" ? "" : `<span class="bd">${esc(subLabel)}</span>`}${regBadge}${rareBadge}` +
+      (FN[e.fn] && e.fn !== "name" && e.fn !== cur.fn ? `<button type="button" class="bd bd-fn" data-a="fn" data-id="${esc(e.id)}" title="Show all phrases for this">${esc(FN[e.fn])}</button>` : "") + `</span></div>`;
     if (e.def) s += `<div class="def">${esc(e.def)}</div>`;
     s += `<div class="vi" data-vi="${esc(e.id)}"${show ? "" : " hidden"}>${esc(e.vi)}</div>`;
     s += hookHtml(e, show);
     if (e.ex) s += `<div class="ex">${esc(e.ex)}${e.exa ? ` <button type="button" class="exp" data-a="playex" data-id="${esc(e.id)}" aria-label="Listen to the example"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg></button>` : ""}</div>`;
     if (e.ex2) s += `<div class="ex">${esc(e.ex2)}</div>`;
     if (e.ex_vi) s += `<div class="ex-vi" data-vi="${esc(e.id)}"${show ? "" : " hidden"}>${esc(e.ex_vi)}</div>`;
-    if (e.alt) s += `<div class="alt">↔ <b>${esc(e.alt)}</b></div>`;
+    s += waysHtml(e);
     if (e.trap) s += `<div class="trap">${/^❌/.test(e.trap) ? "" : "⚠ "}${esc(e.trap)}</div>`;
     if (e.g === "pat") s += refsHtml(e);
     if (openStories.has(e.id)) s += storiesHtml(e);
     if (openMore.has(e.id)) s += moreHtml(e);
-    if (opened) s += `<button type="button" class="undo" data-a="close" data-id="${esc(e.id)}">Chưa nhớ, ẩn lại</button>`;
     s += `</article>`;
     return s;
   }
@@ -320,16 +345,30 @@
     box.innerHTML = `<span class="hs"><b class="ok">✓ ${scope.length - left}</b>${left ? ` · <b class="todo">${left} chưa nhớ</b>` : " · nhớ hết rồi"}</span>` +
       `<button type="button" data-h="reset">Ẩn lại hết</button>` + (left ? `<button type="button" class="hn" data-h="next">Chưa nhớ ↓</button>` : "");
   }
+  // A small "are you sure" box for everything that cannot be undone
+  function ask(title, text, yes, then) {
+    $("askTitle").textContent = title;
+    $("askText").textContent = text;
+    $("askYes").textContent = yes;
+    const box = $("ask");
+    box.returnValue = "";
+    box.onclose = () => { if (box.returnValue === "yes") then(); };
+    box.showModal();
+  }
   function saveKnown() { store.set("recall", [...known]); bar(); }
   $("hbar").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-h]");
     if (!b) return;
     if (b.dataset.h === "reset") {
-      scope.forEach((id) => known.delete(id));
-      lastNext = null;
-      saveKnown();
-      render();
-      window.scrollTo({ top: 0 });
+      const n = scope.filter((id) => known.has(id)).length;
+      if (!n) { toast("Chưa mở thẻ nào"); return; }
+      ask(`Ẩn lại hết ${n} thẻ đã nhớ?`, "Các thẻ trong danh sách này sẽ về “chưa nhớ”.", "Ẩn lại hết", () => {
+        scope.forEach((id) => known.delete(id));
+        lastNext = null;
+        saveKnown();
+        render();
+        window.scrollTo({ top: 0 });
+      });
       return;
     }
     const cards = [...document.querySelectorAll("#list .rc.todo")];
@@ -400,14 +439,15 @@
     const t = q && (tab === "learn" || tab === "scales") ? "phrases" : tab; // typing on any tab searches
     document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.tab === t)));
     $("filters").hidden = t === "learn" || t === "scales";
-    document.querySelectorAll("#fGroup, #fTopic, #fReg, #fSrc").forEach((x) => { x.hidden = t === "patterns"; });
+    const show = { patterns: ["fFn", "fTier", "fSkill"], words: ["fTopic", "fSrc"], phrases: Object.keys(FILTERS) }[t] || [];
+    Object.keys(FILTERS).forEach((x) => { $(x).hidden = !show.includes(x); });
     $("recall").setAttribute("aria-pressed", String(recall));
     lastNext = null;
     if (t === "learn") { renderLearn(); bar(); return; }
     if (t === "scales") { renderScales(); bar(); return; }
 
     // A search looks through phrases and patterns together
-    const hits = index.search(q, { kind: t === "patterns" ? "pat" : q ? "" : "phr", ...(t === "patterns" ? { fn: cur.fn, tier: cur.tier, skill: cur.skill } : cur), savedOnly, savedSet: saved });
+    const hits = index.search(q, { kind: t === "patterns" ? "pat" : t === "words" ? "word" : q ? "" : "phr", ...Object.fromEntries(show.map((x) => [FILTERS[x], cur[FILTERS[x]]])), savedOnly, savedSet: saved });
     scope = hits.map((h) => items[h.idx].id);
     bar();
     $("fCount").textContent = String(hits.length);
@@ -420,7 +460,7 @@
 
     currentHits = hits;
     renderedCount = 0;
-    list.innerHTML = (t === "patterns" && !q ? `<p class="lead key"><b>S</b> chủ ngữ · <b>V</b> động từ · <b>V2</b> quá khứ · <b>V3</b> phân từ (done, made) · <b>N</b> danh từ · <b>adj</b> tính từ · <b>sb</b> ai đó · <b>sth</b> cái gì đó</p>` : "") +
+    list.innerHTML = (t === "words" && !q ? `<p class="lead key">Từ khóa trên thẻ, kèm cách nói khác và các cụm đi với nó. Muốn tra nghĩa kỹ thì dùng Word dictionary.</p>` : "") + (t === "patterns" && !q ? `<p class="lead key"><b>S</b> chủ ngữ · <b>V</b> động từ · <b>V2</b> quá khứ · <b>V3</b> phân từ (done, made) · <b>N</b> danh từ · <b>adj</b> tính từ · <b>sb</b> ai đó · <b>sth</b> cái gì đó</p>` : "") +
       `<div class="cols" id="colsRoot"></div>`;
     const cols = $("colsRoot");
     if (forceAll === true) {
@@ -446,7 +486,8 @@
       `Meaning: ${e.vi}${e.def ? ` (${e.def})` : ""}`,
       e.ex ? `Example: ${e.ex}` : "",
       e.ex2 ? `Example: ${e.ex2}` : "",
-      e.alt ? `Alt: ${e.alt}` : "",
+      e.alt || e.al ? `Other ways: ${[e.alt, ...(e.al || [])].filter(Boolean).join("; ")}` : "",
+      e.go ? `Goes with: ${e.go.join("; ")}` : "",
       e.trap ? `Trap: ${e.trap}` : "",
     ].filter(Boolean).join("\n");
     copyText(lines, "Copied card for AI");
@@ -495,6 +536,10 @@
     if (cs) { copySet(TOOLKIT.find((s) => s.id === cs.dataset.copyset)); return; }
     const btn = ev.target.closest("[data-a]");
     if (!btn) return;
+    if (btn.matches("article")) {
+      // the card itself: a tap opens or hides it, but not while text is being selected
+      if (ev.target.closest("a, button, select") || String(window.getSelection())) return;
+    }
     const id = btn.dataset.id;
     const idx = byId.get(id);
     if (idx === undefined) return;
@@ -508,6 +553,11 @@
       const now = document.getElementById("p-" + id);
       if (act === "open" && now) now.classList.add("cur");
       saveKnown();
+    } else if (act === "ways") {
+      if (openWays.has(id)) openWays.delete(id); else openWays.add(id);
+      btn.closest(".e").outerHTML = itemHtml(e);
+    } else if (act === "goto") {
+      location.hash = "p=" + encodeURIComponent(id);
     } else if (act === "fn") {
       cur.fn = e.fn;
       $("fFn").value = e.fn;
@@ -601,8 +651,14 @@
     if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast("Copied saved list")).catch(() => showCopyBox(txt));
     else showCopyBox(txt);
   });
-  $("recClear").addEventListener("click", () => { known.clear(); saveKnown(); $("recState").textContent = "0 opened as remembered"; render(); });
-  $("savedClear").addEventListener("click", () => { saved.clear(); store.set("saved", []); $("savedState").textContent = "0 bookmarked phrases"; render(); });
+  $("recClear").addEventListener("click", () => {
+    if (!known.size) return;
+    ask(`Ẩn lại hết ${known.size} thẻ đã nhớ?`, "Áp dụng cho mọi danh sách. Không hoàn tác được.", "Ẩn lại hết", () => { known.clear(); saveKnown(); $("recState").textContent = "0 opened as remembered"; render(); });
+  });
+  $("savedClear").addEventListener("click", () => {
+    if (!saved.size) return;
+    ask(`Xóa ${saved.size} dấu sao?`, "Không hoàn tác được.", "Xóa hết", () => { saved.clear(); store.set("saved", []); $("savedState").textContent = "0 bookmarked phrases"; render(); });
+  });
   $("audioAll").addEventListener("click", async () => {
     const withAudio = items.filter((e) => e.has_audio).map((e) => e.s).concat(items.filter((e) => e.exa).map((e) => "ex/" + e.id));
     if (!withAudio.length || !window.caches) return;
@@ -636,7 +692,7 @@
       for (const [el, k] of Object.entries(FILTERS)) { cur[k] = "all"; $(el).value = "all"; $(el).classList.remove("on"); }
       savedOnly = false;
       recall = false;
-      tab = items[byId.get(id)].g === "pat" ? "patterns" : "phrases";
+      tab = { pat: "patterns", word: "words" }[items[byId.get(id)].g] || "phrases";
       curSet = null;
       $("q").value = "";
       $("fSaved").classList.remove("on");
