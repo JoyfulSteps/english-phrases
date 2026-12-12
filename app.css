@@ -281,7 +281,14 @@ button.bd-fn { min-height: 0; cursor: pointer; color: var(--accent); background:
 .way > i { font-style: normal; font-size: .84em; font-weight: 600; color: var(--soft); margin-right: 4px; }
 .way b { font-weight: 600; }
 .way button { border: 0; min-height: 0; padding: 0; color: var(--accent); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; text-align: left; }
-.way-b5 span { color: var(--soft); text-decoration: line-through; text-decoration-color: var(--trap); }
+.wi + .wi::before { content: " · "; color: var(--soft); }
+.wv { color: var(--soft); }
+/* meanings on: one line per phrase, so the eye can run down the English and check the Vietnamese */
+.way:has(.wv:not([hidden])) { margin-top: 4px; }
+.way:has(.wv:not([hidden])) > i { display: block; }
+.way:has(.wv:not([hidden])) > .wi { display: flex; flex-wrap: wrap; column-gap: 9px; align-items: baseline; line-height: 1.5; padding: 1px 0; }
+.way:has(.wv:not([hidden])) > .wi::before { content: none; }
+.way-b5 .wi > span { color: var(--soft); text-decoration: line-through; text-decoration-color: var(--trap); }
 .wmore { min-height: 28px; padding: 1px 9px; margin-top: 3px; font-size: 12px; color: var(--soft); }
 .danger { background: var(--trap); border-color: var(--trap); color: var(--bg); font-weight: 600; }
 .danger:hover { background: var(--trap); }

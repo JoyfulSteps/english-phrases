@@ -54,6 +54,8 @@
         metaFold,
         al: (e.al || []).map(fold),
         go: (e.go || []).map(fold),
+        rest: [...(e.op || []), ...(e.gr || [])].map(fold),
+        wayVi: [...(e.alv || []), ...(e.gov || []), ...(e.opv || []), ...(e.grv || [])].map(fold),
         courses,
       };
     });
@@ -110,6 +112,15 @@
         } else if (q.length > 2 && row.go.some((x) => x.includes(q))) {
           score = 45;
           why = "goes";
+        } else if (q.length > 2 && row.rest.some((x) => x.includes(q))) {
+          score = 43;
+          why = "goes";
+        } else if (row.wayVi.includes(q)) {
+          score = 56;
+          why = "wayvi";
+        } else if (q.length > 2 && row.wayVi.some((x) => x.includes(q))) {
+          score = 42;
+          why = "wayvi";
         } else if (row.altFold.includes(q)) {
           score = 48;
           why = "alt";

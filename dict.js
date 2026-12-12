@@ -165,19 +165,29 @@
   items.forEach((e, i) => { const k = window.PhraseSearch.cleanPhrase(e.p); if (!byText.has(k)) byText.set(k, i); });
 
   // Everything the cards say around a phrase: other ways, what it goes with, what it replaces
-  function waysHtml(e) {
-    const rows = [["al", "Cách khác", 6], ["go", "Đi với", 5], ["b5", "Thay cho", 3]].filter(([f]) => e[f] && e[f].length || (f === "al" && e.alt));
+  const WAYS = [["al", "Cách khác", 4], ["go", "Đi với", 4], ["op", "Trái nghĩa", 3], ["gr", "Cùng nhóm", 4], ["b5", "Thay cho", 3]];
+  function waysHtml(e, show) {
+    const rows = WAYS.filter(([f]) => e[f] && e[f].length || (f === "al" && e.alt));
     if (!rows.length) return "";
+    const fold = window.PhraseSearch.fold;
+    const q = fold($("q").value);
     const open = openWays.has(e.id);
     let hidden = 0;
     const html = rows.map(([f, label, n]) => {
-      const list = (e[f] || []).map((x) => {
+      const vi = e[f + "v"] || [];
+      const list = (e[f] || []).map((x, k) => {
         const i = f === "b5" ? undefined : byText.get(window.PhraseSearch.cleanPhrase(x));
-        return i !== undefined && items[i].id !== e.id ? `<button type="button" data-a="goto" data-id="${esc(items[i].id)}">${esc(x)}</button>` : `<span>${esc(x)}</span>`;
+        const hitVi = q.length > 2 && vi[k] && fold(vi[k]).includes(q);   // found by its Vietnamese: show that meaning
+        const hit = hitVi || (q.length > 2 && fold(x).includes(q));
+        const name = i !== undefined && items[i].id !== e.id ? `<button type="button" data-a="goto" data-id="${esc(items[i].id)}">${esc(x)}</button>` : `<span>${esc(x)}</span>`;
+        const mean = vi[k] ? ` <span class="wv"${hitVi ? "" : ` data-vi="${esc(e.id)}"${show ? "" : " hidden"}`}>${esc(vi[k])}</span>` : "";
+        return { hit, html: `<span class="wi">${name}${mean}</span>` };
       });
-      if (f === "al" && e.alt) list.unshift(`<b>${esc(e.alt)}</b>`);
-      if (!open && list.length > n) hidden += list.length - n;
-      return `<div class="way way-${f}"><i>${label}</i> ${(open ? list : list.slice(0, n)).join(" · ")}</div>`;
+      list.sort((x, y) => y.hit - x.hit);   // what the search found comes first, the rest keeps its order
+      const out = list.map((x) => x.html);
+      if (f === "al" && e.alt) out.unshift(`<span class="wi"><b>${esc(e.alt)}</b>${e.altv ? ` <span class="wv" data-vi="${esc(e.id)}"${show ? "" : " hidden"}>${esc(e.altv)}</span>` : ""}</span>`);
+      if (!open && out.length > n) hidden += out.length - n;
+      return `<div class="way way-${f}"><i>${label}</i> ${(open ? out : out.slice(0, n)).join("")}</div>`;
     }).join("");
     const btn = hidden || open ? `<button type="button" class="wmore" data-a="ways" data-id="${esc(e.id)}">${open ? "Thu gọn" : `+ ${hidden} nữa`}</button>` : "";
     return `<div class="ways">${html}${btn}</div>`;
@@ -289,7 +299,7 @@
     if (e.ex) s += `<div class="ex">${esc(e.ex)}${e.exa ? ` <button type="button" class="exp" data-a="playex" data-id="${esc(e.id)}" aria-label="Listen to the example"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg></button>` : ""}</div>`;
     if (e.ex2) s += `<div class="ex">${esc(e.ex2)}</div>`;
     if (e.ex_vi) s += `<div class="ex-vi" data-vi="${esc(e.id)}"${show ? "" : " hidden"}>${esc(e.ex_vi)}</div>`;
-    s += waysHtml(e);
+    s += waysHtml(e, show);
     if (e.trap) s += `<div class="trap">${/^❌/.test(e.trap) ? "" : "⚠ "}${esc(e.trap)}</div>`;
     if (e.g === "pat") s += refsHtml(e);
     if (openStories.has(e.id)) s += storiesHtml(e);
@@ -485,14 +495,16 @@
     document.querySelectorAll('[data-a="vi"]').forEach((b) => b.classList.toggle("on", on || openVi.has(b.dataset.id)));
   }
 
+  const withVi = (e, f) => (e[f] || []).map((x, k) => (e[f + "v"] && e[f + "v"][k] ? `${x} (${e[f + "v"][k]})` : x));
   function copyCardText(e) {
     const lines = [
       `${e.p}${e.i ? " /" + e.i + "/" : ""} [${e.g}${e.st ? " · " + e.st : ""}${e.r !== "neutral" ? " · " + e.r : ""}${e.f === "rare" ? " · rare" : ""}]`,
       `Meaning: ${e.vi}${e.def ? ` (${e.def})` : ""}`,
       e.ex ? `Example: ${e.ex}` : "",
       e.ex2 ? `Example: ${e.ex2}` : "",
-      e.alt || e.al ? `Other ways: ${[e.alt, ...(e.al || [])].filter(Boolean).join("; ")}` : "",
-      e.go ? `Goes with: ${e.go.join("; ")}` : "",
+      e.alt || e.al ? `Other ways: ${[e.alt, ...withVi(e, "al")].filter(Boolean).join("; ")}` : "",
+      e.go ? `Goes with: ${withVi(e, "go").join("; ")}` : "",
+      e.op ? `Opposite: ${withVi(e, "op").join("; ")}` : "",
       e.trap ? `Trap: ${e.trap}` : "",
     ].filter(Boolean).join("\n");
     copyText(lines, "Copied card for AI");
