@@ -240,17 +240,29 @@
     return `<div class="st"><div class="sth">In <b>${occ.length}</b> ${occ.length === 1 ? "story sentence" : "story sentences"}:</div>${rows}</div>`;
   }
 
-  // Cards and lessons the phrase comes from. Grammar and Writing cards have their own site, so those codes are links.
+  // Cards and lessons the phrase comes from: one short line. A course with one card links straight to it;
+  // a course with several shows "×3" and opens the list only when tapped. Every code opens that card on its own site.
+  const CARD_SITE = {
+    V: "https://joyfulsteps.github.io/ielts-voca-cards/#", S: "https://joyfulsteps.github.io/ielts-speaking-cards/#",
+    L: "https://joyfulsteps.github.io/ielts-listening-cards/#", R: "https://joyfulsteps.github.io/ielts-reading-cards/#",
+    G: GRAMMAR_PAGE, W: WRITING_PAGE,
+  };
+  const openRefs = new Set();   // "<id>:<course>" lists that are open
+  const refLabel = (r) => { const m = /^[SLR]-B(\d\d)$/.exec(r); return m ? `bài ${+m[1]}` : r; };
+  const refLink = (c, r) => `<a href="${esc(CARD_SITE[c] + encodeURIComponent(r))}" target="_blank" rel="noopener" data-win="ws_card">${esc(refLabel(r))}</a>`;
   function refsHtml(e) {
     if (!e.refs || !e.refs.length) return "";
     const by = {};
     for (const r of e.refs) (by[window.PhraseSearch.courseOf(r)] ||= []).push(r);
-    return `<div class="refs">` + Object.keys(COURSE).filter((c) => by[c]).map((c) => `<span><b>${COURSE[c]}</b> ` + by[c].map((r) => {
-      const bare = /^[SGLR]-B(\d\d)$/.exec(r);
-      if (bare) return `lesson ${+bare[1]}`;
-      const page = c === "G" ? GRAMMAR_PAGE : c === "W" ? WRITING_PAGE : "";
-      return page ? `<a href="${esc(page + encodeURIComponent(r))}" target="_blank" rel="noopener" data-win="ws_card">${esc(r)}</a>` : esc(r);
-    }).join(", ") + `</span>`).join("") + `</div>`;
+    let lists = "";
+    const parts = Object.keys(COURSE).filter((c) => by[c]).map((c) => {
+      const list = by[c];
+      if (list.length === 1) return `<span class="rg"><b>${COURSE[c]}</b> ${refLink(c, list[0])}</span>`;
+      const on = openRefs.has(e.id + ":" + c);
+      if (on) lists += `<div class="rlist"><b>${COURSE[c]}</b> ${list.map((r) => refLink(c, r)).join(" · ")}</div>`;
+      return `<button type="button" class="rg${on ? " on" : ""}" data-a="refs" data-id="${esc(e.id)}" data-c="${c}"><b>${COURSE[c]}</b> ×${list.length} ${on ? "▴" : "›"}</button>`;
+    });
+    return `<div class="refs"><i>Thẻ gốc</i> ${parts.join(" · ")}${lists}</div>`;
   }
 
   function whereHtml(e) {
@@ -415,9 +427,14 @@
     return null;
   }
   let restoring = false;
+  // Fonts that arrive late (emoji) change card heights after the first render: until they are in, or until you
+  // touch the page, the saved card is not overwritten, and it is put back again once they are in.
+  let settled = false;
+  let moved = false;
+  ["touchstart", "wheel", "keydown", "mousedown"].forEach((t) => addEventListener(t, () => { moved = true; }, { passive: true, once: true }));
   let ready = false;   // nothing is saved until the first render has put the old place back
   function keepAnchor() {
-    if (!ready || restoring || $("sheet").open) return;
+    if (!ready || restoring || $("sheet").open || (!settled && !moved)) return;
     const v = vw();
     const a = scrollY < 4 ? null : anchorNow();
     if ($("q").value.trim()) { v.qa = a && a.id; v.qoff = a && a.off; }
@@ -858,6 +875,10 @@
     } else if (act === "ways") {
       if (openWays.has(id)) openWays.delete(id); else openWays.add(id);
       redraw();
+    } else if (act === "refs") {
+      const k = id + ":" + btn.dataset.c;
+      if (openRefs.has(k)) openRefs.delete(k); else openRefs.add(k);
+      redraw();
     } else if (act === "goto") {
       openSheet(id);
     } else if (act === "fn") {
@@ -1011,4 +1032,8 @@
   render();
   ready = true;
   handleHash();
+  const again = () => { if (!moved && !$("sheet").open) restoreAnchor(); settled = true; };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(again, 60));
+  addEventListener("load", () => setTimeout(again, 60));
+  setTimeout(() => { settled = true; }, 2500);
 })();
