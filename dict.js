@@ -75,6 +75,28 @@
   let recall = store.get("recallOn", false);       // VI→EN: English hidden, open = remembered
   const known = new Set(store.get("recall", []));  // ids opened in VI→EN; nothing is ever removed from a list
 
+  // Each tab keeps its own place: search, filters, lot, the card at the top of the screen.
+  // view[tab] = { q, f: {filters}, saved, set, lot (0 = no lots), anchor, off, qa, qoff, round }
+  const LOT = 50;
+  const view = store.get("view", {});
+  const vw = (t = tab) => view[t] || (view[t] = {});
+  let viewTimer = 0;
+  function saveView(now) {
+    clearTimeout(viewTimer);
+    if (now) store.set("view", view);
+    else viewTimer = setTimeout(() => store.set("view", view), 500);
+  }
+  // Cards that have been on screen ("lướt qua"): counted per list, cleared only by "Lượt mới"
+  const seen = new Set(store.get("seen", []));
+  let seenTimer = 0;
+  function saveSeen(now) {
+    clearTimeout(seenTimer);
+    if (now) store.set("seen", [...seen]);
+    else seenTimer = setTimeout(() => store.set("seen", [...seen]), 1200);
+  }
+  const nf = (n) => n.toLocaleString("vi-VN");
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
   // Populate topic select dynamically
   $("fFn").innerHTML = `<option value="all">Muốn nói gì?</option>` + FN_GROUPS.map(([label, ks]) =>
     `<optgroup label="${label}">${ks.map((k) => `<option value="${k}">${FN[k]}</option>`).join("")}</optgroup>`).join("");
@@ -271,9 +293,9 @@
   }
   const itemHtml = (e) => (recall ? recallHtml(e) : cardHtml(e));
 
-  function cardHtml(e, opened) {
+  function cardHtml(e, opened, inSheet) {
     const inSet = tab === "learn" && curSet;   // a starter set always shows the meaning
-    const show = opened || inSet || showAllVi || openVi.has(e.id);
+    const show = opened || inSet || inSheet || showAllVi || openVi.has(e.id);
     const isSaved = saved.has(e.id);
     const occLen = (e.occ || []).length;
     const subLabel = SUBTYPE_LABELS[e.st] || e.st || e.g;
@@ -281,11 +303,11 @@
     const rareBadge = e.tier === 3 && e.g !== "word" ? `<span class="bd bd-rare" title="Level 3: less common">rare</span>` : "";
     const oneBadge = e.tier === 1 && e.g !== "word" ? `<span class="bd bd-one" title="Level 1: common, learn first">1</span>` : "";
 
-    let s = `<article class="e${opened ? " rc done" : ""}" id="p-${esc(e.id)}" data-id="${esc(e.id)}"${opened ? ' data-a="close" title="Chạm để ẩn lại"' : ""}>`;
+    let s = `<article class="e${opened ? " rc done" : ""}"${inSheet ? "" : ` id="p-${esc(e.id)}"`} data-id="${esc(e.id)}"${opened ? ' data-a="close" title="Chạm để ẩn lại"' : ""}>`;
     s += `<span class="tools">` +
       `<button type="button" data-a="play" data-id="${esc(e.id)}" aria-label="Listen" title="${e.has_audio ? "Listen (ElevenLabs)" : "Listen (browser voice)"}"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg></button>` +
       (occLen ? `<button type="button" data-a="story" data-id="${esc(e.id)}" class="${openStories.has(e.id) ? "on" : ""}" aria-label="In the stories" title="In the stories"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><span class="cnt">${occLen}</span></button>` : "") +
-      (opened || inSet ? "" : `<button type="button" data-a="vi" data-id="${esc(e.id)}" class="${show ? "on" : ""}" aria-label="Vietnamese">vi</button>`) +
+      (opened || inSet || inSheet ? "" : `<button type="button" data-a="vi" data-id="${esc(e.id)}" class="${show ? "on" : ""}" aria-label="Vietnamese">vi</button>`) +
       `<button type="button" data-a="star" data-id="${esc(e.id)}" class="star ${isSaved ? "on" : ""}" aria-label="Bookmark" title="Save to review"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></button>` +
       `<button type="button" data-a="more" data-id="${esc(e.id)}" class="${openMore.has(e.id) ? "on" : ""}" aria-label="More"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>` +
       `</span>`;
@@ -317,12 +339,13 @@
     if (loadMoreObs) { loadMoreObs.disconnect(); loadMoreObs = null; }
   }
 
-  function appendNextChunk(container) {
-    const end = Math.min(renderedCount + PAGE_SIZE, currentHits.length);
+  function appendNextChunk(container, upTo) {
+    const end = Math.min(Math.max(renderedCount + PAGE_SIZE, upTo || 0), currentHits.length);
     const slice = currentHits.slice(renderedCount, end);
     if (slice.length) {
       container.insertAdjacentHTML("beforeend", slice.map((h) => itemHtml(items[h.idx])).join(""));
       renderedCount = end;
+      watchSeen();
     }
     const oldSent = $("loadMoreWrap");
     if (oldSent) oldSent.remove();
@@ -343,17 +366,180 @@
     }
   }
 
-  // ---------- VI→EN bar: how many are remembered in the list on screen ----------
-  let scope = [];       // ids of the whole list, also the part not rendered yet
+  // ---------- Bottom bar: where you are, how much you have skimmed, how many are not remembered ----------
+  let scope = [];       // ids of the list on screen (one lot, a search, or a starter set), also the part not rendered yet
+  let listIds = [];     // ids of the whole list of the tab (all lots), for "Lướt 340 / 1.280"
+  let lotInfo = null;   // { lot, lots, start } when the list is split into lots
   let lastNext = null;  // the card the "Chưa nhớ" button went to
+  const isList = () => ["phrases", "words", "patterns"].includes(tab) || !!$("q").value.trim();
   function bar() {
     const box = $("hbar");
-    box.hidden = !recall || !scope.length;
+    const list = isList() && listIds.length;
+    box.hidden = !list && (!recall || !scope.length);
     document.body.classList.toggle("recall", !box.hidden);
     if (box.hidden) return;
-    const left = scope.filter((id) => !known.has(id)).length;
-    box.innerHTML = `<span class="hs"><b class="ok">✓ ${scope.length - left}</b>${left ? ` · <b class="todo">${left} chưa nhớ</b>` : " · nhớ hết rồi"}</span>` +
-      `<button type="button" data-h="reset">Ẩn lại hết</button>` + (left ? `<button type="button" class="hn" data-h="next">Chưa nhớ ↓</button>` : "");
+    const left = recall ? scope.filter((id) => !known.has(id)).length : 0;
+    if (!list) {   // a starter set on the Learn tab
+      box.innerHTML = `<span class="hs"><b class="ok">✓ ${scope.length - left}</b>${left ? ` · <b class="todo">${left} chưa nhớ</b>` : " · nhớ hết rồi"}</span>` +
+        `<button type="button" data-h="reset">Ẩn lại hết</button>` + (left ? `<button type="button" class="hn" data-h="next">Chưa nhớ ↓</button>` : "");
+      return;
+    }
+    const n = listIds.filter((id) => seen.has(id)).length;
+    const k = recall ? listIds.filter((id) => known.has(id)).length : 0;
+    const pct = (x) => (100 * x / listIds.length).toFixed(1) + "%";
+    box.innerHTML = `<span class="pl" aria-hidden="true"><i style="width:${pct(n)}"></i>${recall ? `<b style="width:${pct(k)}"></b>` : ""}</span>` +
+      `<button type="button" class="lotbtn" data-h="pick" title="Chọn lô, xem tiến độ">${lotInfo ? `Lô <b>${lotInfo.lot}</b>/${lotInfo.lots} · ` : "#"}<b id="posN">${posNow()}</b>/${nf(scope.length)}</button>` +
+      `<span class="hs" title="Số mục đã lướt qua trong cả danh sách">Lướt <b>${nf(n)}</b>/${nf(listIds.length)}</span>` +
+      (recall ? (left ? `<button type="button" class="hn" data-h="next">${nf(left)} chưa nhớ ↓</button>` : `<b class="ok">✓ nhớ hết</b>`) : "");
+  }
+  // The number of the card at the top of the screen, inside the lot or list on screen
+  function posNow() {
+    const a = anchorNow();
+    const i = a ? scope.indexOf(a.id) : -1;
+    return i < 0 ? 1 : i + 1;
+  }
+  let barTick = 0;
+  function barSoon() { if (!barTick) barTick = requestAnimationFrame(() => { barTick = 0; bar(); }); }
+
+  // ---------- The card at the top of the screen: saved while you scroll, put back after every render ----------
+  function topEdge() {
+    const f = $("filters");
+    return (f.hidden ? $("tabs") : f).getBoundingClientRect().bottom;
+  }
+  function anchorNow() {
+    const top = topEdge();
+    for (const c of $("list").querySelectorAll("article.e")) {
+      const r = c.getBoundingClientRect();
+      if (r.bottom > top + 4) return { id: c.dataset.id, off: Math.round(r.top - top) };
+    }
+    return null;
+  }
+  let restoring = false;
+  let ready = false;   // nothing is saved until the first render has put the old place back
+  function keepAnchor() {
+    if (!ready || restoring || $("sheet").open) return;
+    const v = vw();
+    const a = scrollY < 4 ? null : anchorNow();
+    if ($("q").value.trim()) { v.qa = a && a.id; v.qoff = a && a.off; }
+    else { v.anchor = a && a.id; v.off = a && a.off; }
+    saveView();
+  }
+  function restoreAnchor() {
+    const v = vw();
+    const q = !!$("q").value.trim();
+    const id = q ? v.qa : v.anchor;
+    const el = id && document.getElementById("p-" + id);
+    restoring = true;
+    if (el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - topEdge() - ((q ? v.qoff : v.off) || 0)));
+    else window.scrollTo(0, 0);
+    requestAnimationFrame(() => { restoring = false; });
+  }
+  let scrollTick = 0;
+  window.addEventListener("scroll", () => {
+    if (scrollTick) return;
+    scrollTick = setTimeout(() => { scrollTick = 0; keepAnchor(); const p = $("posN"); if (p) p.textContent = posNow(); }, 180);
+  }, { passive: true });
+  function flushAll() { keepAnchor(); saveView(true); saveSeen(true); }
+  window.addEventListener("pagehide", flushAll);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); });
+
+  // ---------- Skimmed: a card counts once most of it has stayed on screen for a moment ----------
+  const seenWait = new Map();
+  const seenObs = "IntersectionObserver" in window ? new IntersectionObserver((ents) => {
+    for (const en of ents) {
+      const el = en.target;
+      const id = el.dataset.id;
+      const enough = en.isIntersecting && (en.intersectionRatio >= 0.6 || en.intersectionRect.height > innerHeight * 0.45);
+      if (enough && !seen.has(id)) {
+        if (!seenWait.has(el)) seenWait.set(el, setTimeout(() => { seenWait.delete(el); markSeen(id); }, 350));
+      } else if (seenWait.has(el)) {
+        clearTimeout(seenWait.get(el));
+        seenWait.delete(el);
+      }
+    }
+  }, { threshold: [0, 0.6, 1] }) : null;
+  function watchSeen() {
+    if (!seenObs) return;
+    $("list").querySelectorAll("article.e[data-id]").forEach((el) => { if (!seen.has(el.dataset.id)) seenObs.observe(el); });
+  }
+  function markSeen(id) {
+    if (seen.has(id)) return;
+    seen.add(id);
+    saveSeen();
+    barSoon();
+  }
+
+  // ---------- Lots: 50 cards at a time, a box to pick one, and a fresh round ----------
+  function goLot(n) {
+    const v = vw();
+    v.lot = n;
+    v.anchor = null;
+    saveView();
+    if ($("lots").open) $("lots").close();
+    render();
+  }
+  function openLots() {
+    const v = vw();
+    const n = listIds.filter((id) => seen.has(id)).length;
+    const k = listIds.filter((id) => known.has(id)).length;
+    const name = { phrases: "Phrases", words: "Words", patterns: "Patterns" }[tab] || "Tìm kiếm";
+    let grid = "";
+    if (!$("q").value.trim()) {
+      const lots = Math.ceil(listIds.length / LOT);
+      for (let i = 1; i <= lots; i++) {
+        const ids = listIds.slice((i - 1) * LOT, i * LOT);
+        const s = ids.filter((id) => seen.has(id)).length;
+        const m = ids.filter((id) => known.has(id)).length;
+        const first = items[byId.get(ids[0])];
+        grid += `<button type="button" data-go="${i}" class="lot${lotInfo && lotInfo.lot === i ? " here" : ""}${s === ids.length ? " full" : ""}">` +
+          `<b>Lô ${i}</b><span class="lr">${nf((i - 1) * LOT + 1)}–${nf((i - 1) * LOT + ids.length)}</span>` +
+          `<span class="lf">${esc(first ? first.p.replace(/\[[^\]]*\]/g, "…") : "")}</span>` +
+          `<span class="pb"><i style="width:${Math.round((100 * s) / ids.length)}%"></i>${m ? `<u style="width:${Math.round((100 * m) / ids.length)}%"></u>` : ""}</span>` +
+          `<span class="ls">${s === ids.length ? "✓ lướt hết" : `lướt ${s}/${ids.length}`}${m ? ` · nhớ ${m}` : ""}</span></button>`;
+      }
+    }
+    const remembered = scope.filter((id) => known.has(id)).length;
+    $("lotsBody").innerHTML = `<h2>${esc(name)}${lotInfo ? ` · ${lotInfo.lots} lô` : ""}</h2>` +
+      `<p class="fine">Đã lướt <b>${nf(n)}</b> / ${nf(listIds.length)} (${Math.round((100 * n) / Math.max(1, listIds.length))}%) · còn ${nf(listIds.length - n)}${k ? ` · đã nhớ ${nf(k)}` : ""} · lượt ${(v.round || 0) + 1}</p>` +
+      (grid ? `<div class="lotgrid">${grid}</div>` +
+        `<div class="row"><span class="grow fine">${v.lot === 0 ? "Đang xem liền cả danh sách." : "Muốn cuộn liền một mạch như trước?"}</span><button type="button" data-go="${v.lot === 0 ? 1 : 0}">${v.lot === 0 ? "Chia lô 50" : "Xem liền"}</button></div>` : "") +
+      `<h3>Làm lại</h3>` +
+      `<div class="row"><span class="grow fine">Lượt lướt mới: bỏ dấu "đã lướt" của ${nf(listIds.length)} mục này. Dấu "đã nhớ" giữ nguyên.</span><button type="button" data-reset="seen">Lượt mới</button></div>` +
+      (recall ? `<div class="row"><span class="grow fine">Ẩn lại ${nf(remembered)} thẻ đã nhớ trong ${lotInfo ? `lô ${lotInfo.lot}` : "danh sách này"}.</span><button type="button" data-reset="known">Ẩn lại hết</button></div>` : "");
+    $("lots").showModal();
+    const here = $("lotsBody").querySelector(".lot.here");
+    if (here) here.scrollIntoView({ block: "center" });
+  }
+  $("lots").addEventListener("click", (ev) => {
+    if (ev.target === $("lots")) { $("lots").close(); return; }
+    const g = ev.target.closest("[data-go]");
+    if (g) { goLot(+g.dataset.go); return; }
+    const r = ev.target.closest("[data-reset]");
+    if (!r) return;
+    $("lots").close();
+    if (r.dataset.reset === "seen") {
+      const n = listIds.filter((id) => seen.has(id)).length;
+      if (!n) { toast("Chưa lướt mục nào"); return; }
+      ask(`Bắt đầu lượt mới?`, `Bỏ dấu "đã lướt" của ${nf(n)} mục trong danh sách này. Dấu "đã nhớ" giữ nguyên.`, "Lượt mới", () => {
+        listIds.forEach((id) => seen.delete(id));
+        const v = vw();
+        v.round = (v.round || 0) + 1;
+        saveSeen(true);
+        saveView(true);
+        render();
+        watchSeen();
+      });
+    } else resetKnown();
+  });
+  function resetKnown() {
+    const n = scope.filter((id) => known.has(id)).length;
+    if (!n) { toast("Chưa mở thẻ nào"); return; }
+    ask(`Ẩn lại hết ${n} thẻ đã nhớ?`, "Các thẻ trong danh sách này sẽ về “chưa nhớ”.", "Ẩn lại hết", () => {
+      scope.forEach((id) => known.delete(id));
+      lastNext = null;
+      saveKnown();
+      render();
+    });
   }
   // A small "are you sure" box for everything that cannot be undone
   function ask(title, text, yes, then) {
@@ -369,18 +555,8 @@
   $("hbar").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-h]");
     if (!b) return;
-    if (b.dataset.h === "reset") {
-      const n = scope.filter((id) => known.has(id)).length;
-      if (!n) { toast("Chưa mở thẻ nào"); return; }
-      ask(`Ẩn lại hết ${n} thẻ đã nhớ?`, "Các thẻ trong danh sách này sẽ về “chưa nhớ”.", "Ẩn lại hết", () => {
-        scope.forEach((id) => known.delete(id));
-        lastNext = null;
-        saveKnown();
-        render();
-        window.scrollTo({ top: 0 });
-      });
-      return;
-    }
+    if (b.dataset.h === "reset") { resetKnown(); return; }
+    if (b.dataset.h === "pick") { openLots(); return; }
     const cards = [...document.querySelectorAll("#list .rc.todo")];
     if (!cards.length) { const more = $("loadMoreBtn"); if (more) more.click(); return; }
     const from = lastNext && document.contains(lastNext) ? lastNext.getBoundingClientRect().top + 2 : 120;
@@ -391,6 +567,7 @@
     requestAnimationFrame(() => next.classList.add("flash"));
   });
   $("recall").addEventListener("click", () => {
+    keepAnchor();
     recall = !recall;
     store.set("recallOn", recall);
     if (recall && tab === "scales") { setTab("learn"); return; }
@@ -431,20 +608,51 @@
       `<p class="fine">${esc(s.low)} → ${esc(s.high)}. ${esc(s.note)}</p></article>`).join("") + `</div>`;
   }
 
+  // Put the search box, filters and starter set of a tab back on screen
+  function loadView() {
+    const v = vw();
+    $("q").value = v.q || "";
+    for (const [el, k] of Object.entries(FILTERS)) {
+      cur[k] = (v.f && v.f[k]) || "all";
+      $(el).value = cur[k];
+      if ($(el).value !== cur[k]) { cur[k] = "all"; $(el).value = "all"; }
+      $(el).classList.toggle("on", cur[k] !== "all");
+    }
+    savedOnly = !!v.saved;
+    $("fSaved").classList.toggle("on", savedOnly);
+    $("fSaved").setAttribute("aria-pressed", String(savedOnly));
+    curSet = tab === "learn" && v.set ? TOOLKIT.find((s) => s.id === v.set) || null : null;
+  }
+  function keepView() {
+    const v = vw();
+    v.q = $("q").value;
+    v.f = { ...cur };
+    v.saved = savedOnly;
+    v.set = curSet ? curSet.id : null;
+    saveView();
+  }
+
   function setTab(t) {
+    keepAnchor();
+    keepView();
     tab = t;
-    curSet = null;
     store.set("tab", t);
+    loadView();
     render();
-    window.scrollTo({ top: 0 });
   }
   $("tabs").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-tab]");
-    if (b) { $("q").value = ""; setTab(b.dataset.tab); }
+    if (b && b.dataset.tab !== tab) setTab(b.dataset.tab);
+    else if (b && (tab === "learn" && curSet)) { curSet = null; keepView(); render(); }   // tapping Learn again goes back to the 15 sets
   });
 
-  function render(forceAll) {
+  function render() {
     disconnectMore();
+    if (seenObs) seenObs.disconnect();
+    seenWait.forEach((t) => clearTimeout(t));
+    seenWait.clear();
+    lotInfo = null;
+    listIds = [];
     const q = $("q").value.trim();
     const t = q && (tab === "learn" || tab === "scales") ? "phrases" : tab; // typing on any tab searches
     document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.tab === t)));
@@ -453,8 +661,8 @@
     Object.keys(FILTERS).forEach((x) => { $(x).hidden = !show.includes(x); });
     $("recall").setAttribute("aria-pressed", String(recall));
     lastNext = null;
-    if (t === "learn") { renderLearn(); bar(); return; }
-    if (t === "scales") { renderScales(); bar(); return; }
+    if (t === "learn") { renderLearn(); restoreAnchor(); bar(); return; }
+    if (t === "scales") { renderScales(); restoreAnchor(); bar(); return; }
 
     // A search looks through phrases and patterns together
     let hits = index.search(q, { kind: t === "patterns" ? "pat" : t === "words" ? "word" : q ? "" : "phr", ...Object.fromEntries(show.map((x) => [FILTERS[x], cur[FILTERS[x]]])), savedOnly, savedSet: saved });
@@ -463,36 +671,58 @@
       hits = index.search(q, {});
       elsewhere = hits.length > 0;
     }
-    scope = hits.map((h) => items[h.idx].id);
-    bar();
-    $("fCount").textContent = String(hits.length);
+    listIds = hits.map((h) => items[h.idx].id);
+    $("fCount").textContent = nf(hits.length);
 
     const list = $("list");
     if (!hits.length) {
+      scope = [];
       list.innerHTML = `<div class="empty">No phrases match your search or filters.</div>`;
+      bar();
+      window.scrollTo(0, 0);
       return;
     }
 
-    currentHits = hits;
-    renderedCount = 0;
-    list.innerHTML = (elsewhere ? `<p class="lead key">Không có trong mục đang chọn. Đây là kết quả ở các mục khác.</p>` : "") + (t === "words" && !q ? `<p class="lead key">Từ khóa trên thẻ, kèm cách nói khác và các cụm đi với nó. Muốn tra nghĩa kỹ thì dùng Word dictionary.</p>` : "") + (t === "patterns" && !q ? `<p class="lead key"><b>S</b> chủ ngữ · <b>V</b> động từ · <b>V2</b> quá khứ · <b>V3</b> phân từ (done, made) · <b>N</b> danh từ · <b>adj</b> tính từ · <b>sb</b> ai đó · <b>sth</b> cái gì đó</p>` : "") +
-      `<div class="cols" id="colsRoot"></div>`;
-    const cols = $("colsRoot");
-    if (forceAll === true) {
-      cols.innerHTML = hits.map((h) => itemHtml(items[h.idx])).join("");
-      renderedCount = hits.length;
-    } else {
-      appendNextChunk(cols);
+    // Without a search the list comes in lots of 50 (lot 0 = everything in one list, as before)
+    const v = vw();
+    let page = hits;
+    if (!q) {
+      const lots = Math.ceil(hits.length / LOT);
+      if (v.lot === undefined || v.lot === null) v.lot = 1;
+      if (v.lot !== 0) {
+        const lot = Math.min(Math.max(1, v.lot), lots);
+        v.lot = lot;
+        lotInfo = { lot, lots, start: (lot - 1) * LOT };
+        page = hits.slice(lotInfo.start, lotInfo.start + LOT);
+      }
     }
+    scope = page.map((h) => items[h.idx].id);
+    currentHits = page;
+    renderedCount = 0;
+    const lotNav = (where) => !lotInfo || lotInfo.lots < 2 ? "" : `<div class="lotnav ${where}">` +
+      (lotInfo.lot > 1 ? `<button type="button" data-lot="${lotInfo.lot - 1}">‹ Lô ${lotInfo.lot - 1}</button>` : `<span></span>`) +
+      `<button type="button" class="lotpick" data-lot="pick">Lô ${lotInfo.lot} / ${lotInfo.lots} · ${nf(lotInfo.start + 1)}–${nf(lotInfo.start + page.length)}</button>` +
+      (lotInfo.lot < lotInfo.lots ? `<button type="button" data-lot="${lotInfo.lot + 1}">Lô ${lotInfo.lot + 1} ›</button>` : `<span></span>`) + `</div>`;
+    const first = !lotInfo || lotInfo.lot === 1;
+    list.innerHTML = (elsewhere ? `<p class="lead key">Không có trong mục đang chọn. Đây là kết quả ở các mục khác.</p>` : "") + (t === "words" && !q && first ? `<p class="lead key">Từ khóa trên thẻ, kèm cách nói khác và các cụm đi với nó. Muốn tra nghĩa kỹ thì dùng Word dictionary.</p>` : "") + (t === "patterns" && !q && first ? `<p class="lead key"><b>S</b> chủ ngữ · <b>V</b> động từ · <b>V2</b> quá khứ · <b>V3</b> phân từ (done, made) · <b>N</b> danh từ · <b>adj</b> tính từ · <b>sb</b> ai đó · <b>sth</b> cái gì đó</p>` : "") +
+      lotNav("top") + `<div class="cols" id="colsRoot"></div>` + lotNav("end");
+    // In one long list, draw down to the saved card so the page can go back to it
+    const want = q ? v.qa : v.anchor;
+    const at = want ? page.findIndex((h) => items[h.idx].id === want) : -1;
+    appendNextChunk($("colsRoot"), at < 0 ? 0 : at + 30);
+    restoreAnchor();
+    bar();
   }
 
   function setShowAll(on) {
+    keepAnchor();
     showAllVi = on;
     store.set("viAll", on);
     $("viAll").setAttribute("aria-pressed", String(on));
     $("setVi").checked = on;
     document.querySelectorAll("[data-vi]").forEach((el) => { el.hidden = !on && !openVi.has(el.dataset.vi) && !(recall && known.has(el.dataset.vi)); });
     document.querySelectorAll('[data-a="vi"]').forEach((b) => b.classList.toggle("on", on || openVi.has(b.dataset.id)));
+    if (ready) restoreAnchor();   // meanings make every card taller: stay on the same card
   }
 
   const withVi = (e, f) => (e[f] || []).map((x, k) => (e[f + "v"] && e[f + "v"][k] ? `${x} (${e[f + "v"][k]})` : x));
@@ -526,20 +756,73 @@
     $("copyBox").showModal();
   }
 
-  // Event delegation on cards
-  $("list").addEventListener("click", (ev) => {
+  // ---------- A card on top of the list: "Cách khác" links and #p= links open here, Back closes it ----------
+  let sheetDepth = 0;      // how many cards were stacked with pushState
+  let afterSheet = null;   // what to do once the sheet has closed
+  function showSheet(id) {
+    const i = byId.get(id);
+    if (i === undefined) return false;
+    $("sheetBody").innerHTML = cardHtml(items[i], false, true);
+    if (!$("sheet").open) $("sheet").showModal();
+    $("sheet").scrollTop = 0;
+    return true;
+  }
+  function openSheet(id) {
+    if (!byId.has(id)) return;
+    keepAnchor();
+    sheetDepth++;
+    history.pushState({ sheet: id, d: sheetDepth }, "");
+    showSheet(id);
+  }
+  function closeSheet(then) {
+    if (!$("sheet").open) { if (then) then(); return; }
+    if (sheetDepth > 0) { afterSheet = then || null; history.go(-sheetDepth); return; }
+    $("sheet").close();   // opened from a #p= link: just drop the link from the address
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    if (then) then();
+  }
+  window.addEventListener("popstate", (ev) => {
+    const st = ev.state;
+    if (st && st.sheet && showSheet(st.sheet)) { sheetDepth = st.d || 1; return; }
+    sheetDepth = 0;
+    if ($("sheet").open) $("sheet").close();
+    const f = afterSheet;
+    afterSheet = null;
+    if (f) f();
+  });
+  $("sheet").addEventListener("cancel", (ev) => { ev.preventDefault(); closeSheet(); });
+  $("sheet").addEventListener("click", (ev) => { if (ev.target === $("sheet")) closeSheet(); });
+  $("sheetClose").addEventListener("click", () => closeSheet());
+
+  // Show every phrase with the same "what you want to say" label
+  function showFn(e) {
+    keepAnchor();
+    keepView();
+    tab = e.g === "pat" ? "patterns" : "phrases";
+    store.set("tab", tab);
+    const v = vw();
+    Object.assign(v, { q: "", qa: null, f: { fn: e.fn }, saved: false, anchor: null, lot: v.lot === 0 ? 0 : 1 });
+    loadView();
+    render();
+  }
+
+  // Event delegation on cards (the list and the card on top)
+  function onCards(ev) {
     const a = ev.target.closest("a[data-win]");
     if (a && isDesktop() && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
       ev.preventDefault();
       openSide(a.href, a.dataset.win);
       return;
     }
+    const lb = ev.target.closest("[data-lot]");
+    if (lb) { if (lb.dataset.lot === "pick") openLots(); else goLot(+lb.dataset.lot); return; }
     const sb = ev.target.closest("[data-set]");
     if (sb) {
       curSet = TOOLKIT.find((s) => s.id === sb.dataset.set) || null;
       if (curSet) { recall = curSet.ids.some((id) => known.has(id)); store.set("recallOn", recall); } // first visit: look; later: recall
+      vw().anchor = null;
+      keepView();
       render();
-      window.scrollTo({ top: 0 });
       return;
     }
     const md = ev.target.closest("[data-mode]");
@@ -562,24 +845,23 @@
     if (idx === undefined) return;
     const e = items[idx];
     const act = btn.dataset.a;
+    const inSheet = !!btn.closest("#sheet");
+    const redraw = () => { const card = btn.closest(".e"); card.outerHTML = inSheet ? cardHtml(e, false, true) : itemHtml(e); };
 
     if (act === "open" || act === "close") {
-      if (act === "open") known.add(id); else known.delete(id);
+      if (act === "open") { known.add(id); markSeen(id); } else known.delete(id);
       document.querySelectorAll(".rc.cur").forEach((x) => x.classList.remove("cur"));
-      btn.closest(".e").outerHTML = itemHtml(e);
+      redraw();
       const now = document.getElementById("p-" + id);
       if (act === "open" && now) now.classList.add("cur");
       saveKnown();
     } else if (act === "ways") {
       if (openWays.has(id)) openWays.delete(id); else openWays.add(id);
-      btn.closest(".e").outerHTML = itemHtml(e);
+      redraw();
     } else if (act === "goto") {
-      location.hash = "p=" + encodeURIComponent(id);
+      openSheet(id);
     } else if (act === "fn") {
-      cur.fn = e.fn;
-      $("fFn").value = e.fn;
-      $("q").value = "";
-      setTab(e.g === "pat" ? "patterns" : "phrases");
+      closeSheet(() => showFn(e));
     } else if (act === "play") {
       playPhrase(e, btn);
     } else if (act === "playex") {
@@ -594,44 +876,54 @@
     } else if (act === "story") {
       if (openStories.has(id)) openStories.delete(id);
       else openStories.add(id);
-      btn.closest(".e").outerHTML = itemHtml(e);
+      redraw();
     } else if (act === "more") {
       if (openMore.has(id)) openMore.delete(id);
       else openMore.add(id);
-      btn.closest(".e").outerHTML = itemHtml(e);
+      redraw();
     } else if (act === "star") {
       if (saved.has(id)) saved.delete(id);
       else saved.add(id);
       store.set("saved", [...saved]);
       btn.classList.toggle("on", saved.has(id));
-      if (savedOnly) render();
+      if (savedOnly && !inSheet) { keepAnchor(); render(); }
     } else if (act === "copy") {
       copyCardText(e);
     }
-  });
+  }
+  $("list").addEventListener("click", onCards);
+  $("sheetBody").addEventListener("click", onCards);
 
   $("list").addEventListener("keydown", (ev) => {
     if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches(".rc.todo")) { ev.preventDefault(); ev.target.click(); }
   });
 
-  // Search & filters
-  $("q").addEventListener("input", () => render());
-  $("qClear").addEventListener("click", () => { $("q").value = ""; $("q").focus(); render(); });
+  // Search & filters. A new search starts at the top; clearing it goes back to where the list was.
+  function newSearch() { const v = vw(); v.qa = null; keepView(); render(); }
+  $("q").addEventListener("input", newSearch);
+  $("qClear").addEventListener("click", () => { $("q").value = ""; $("q").focus(); newSearch(); });
   $("viAll").addEventListener("click", () => setShowAll(!showAllVi));
 
+  // Other filters make another list: start it at lot 1
+  function newList() {
+    const v = vw();
+    if (v.lot !== 0) v.lot = 1;
+    v.anchor = null;
+    keepView();
+    render();
+  }
   for (const [el, k] of Object.entries(FILTERS)) {
     $(el).addEventListener("change", (ev) => {
       cur[k] = ev.target.value;
       ev.target.classList.toggle("on", cur[k] !== "all");
-      render();
-      window.scrollTo({ top: 0 });
+      newList();
     });
   }
   $("fSaved").addEventListener("click", () => {
     savedOnly = !savedOnly;
     $("fSaved").classList.toggle("on", savedOnly);
     $("fSaved").setAttribute("aria-pressed", String(savedOnly));
-    render();
+    newList();
   });
 
   // Keyboard shortcuts
@@ -694,34 +986,18 @@
     btn.disabled = false;
   });
 
-  // URL hash handling: #p=<id> or #q=<query>
+  // URL hash: #p=<id> opens that card on top of the list (the list keeps its place); #q=<words> searches
   function handleHash() {
     const h = location.hash.slice(1);
     if (!h) return;
     if (h.startsWith("q=")) {
       $("q").value = decodeURIComponent(h.slice(2));
-      render();
+      history.replaceState(null, "", location.pathname + location.search);
+      newSearch();
       return;
     }
     const id = h.startsWith("p=") ? decodeURIComponent(h.slice(2)) : decodeURIComponent(h);
-    if (byId.has(id)) {
-      openVi.add(id);
-      for (const [el, k] of Object.entries(FILTERS)) { cur[k] = "all"; $(el).value = "all"; $(el).classList.remove("on"); }
-      savedOnly = false;
-      recall = false;
-      tab = { pat: "patterns", word: "words" }[items[byId.get(id)].g] || "phrases";
-      curSet = null;
-      $("q").value = "";
-      $("fSaved").classList.remove("on");
-      render(true);
-      const el = document.getElementById("p-" + id);
-      if (el) {
-        requestAnimationFrame(() => {
-          el.scrollIntoView({ block: "center" });
-          el.classList.add("flash");
-        });
-      }
-    }
+    if (byId.has(id)) { sheetDepth = 0; showSheet(id); }
   }
   window.addEventListener("hashchange", handleHash);
 
@@ -730,7 +1006,9 @@
     navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
   }
 
+  loadView();
   setShowAll(showAllVi);
   render();
+  ready = true;
   handleHash();
 })();

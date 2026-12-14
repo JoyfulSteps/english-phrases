@@ -1,5 +1,5 @@
 // Offline Service Worker for Phrase Stories (/english-phrases/stories/)
-const BUILD = "772877c396";
+const BUILD = "53d87f2bc1";
 const APP_CACHE = "phrases-stories-" + BUILD;
 const AUDIO_CACHE = "phrases-audio-v1";
 const SITE_ROOT = new URL("../", self.location).pathname;
@@ -20,7 +20,8 @@ const APP_FILES = [
 ];
 
 self.addEventListener("install", (ev) => {
-  ev.waitUntil(caches.open(APP_CACHE).then((c) => c.addAll(APP_FILES)).then(() => self.skipWaiting()));
+  // cache: "reload" so a new build never stores an old file from the browser's HTTP cache
+  ev.waitUntil(caches.open(APP_CACHE).then((c) => c.addAll(APP_FILES.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (ev) => {
@@ -71,13 +72,14 @@ self.addEventListener("fetch", (ev) => {
     return;
   }
 
+  // Saved copy first: the page opens at once, also offline and when Back reloads it.
   ev.respondWith(
-    fetch(req).then((res) => {
+    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
       if (res.ok) {
         const clone = res.clone();
         caches.open(APP_CACHE).then((c) => c.put(req, clone)).catch(() => {});
       }
       return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }))
+    }))
   );
 });

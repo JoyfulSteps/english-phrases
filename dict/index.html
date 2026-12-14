@@ -139,8 +139,20 @@
   </div>
 </nav>
 
-<main id="list" aria-live="polite"></main>
+<main id="list" aria-live="polite"><p class="empty boot">Đang mở…</p></main>
 <div id="hbar" class="hbar" hidden></div>
+
+<dialog id="sheet" class="sheet" aria-label="Card">
+  <div class="sh-top"><button id="sheetClose" type="button" aria-label="Close">×</button></div>
+  <div id="sheetBody"></div>
+</dialog>
+
+<dialog id="lots" class="lots" aria-label="Lots">
+  <form method="dialog" class="dlg">
+    <div id="lotsBody"></div>
+    <div class="row"><span class="grow"></span><button value="close">Đóng</button></div>
+  </form>
+</dialog>
 
 <dialog id="settings">
   <form method="dialog" class="dlg">

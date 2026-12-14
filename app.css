@@ -320,6 +320,46 @@ button.bd-fn { min-height: 0; cursor: pointer; color: var(--accent); background:
 .hbar .hn { background: var(--todo); border-color: var(--todo); color: #fff; font-weight: 700; }
 :root[data-theme="dark"] .hbar .hn { color: #1b1300; }
 body.recall main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+.hbar { font-size: 13.5px; }
+.hbar .hs b { font-weight: 700; }
+.hbar .lotbtn { padding: 4px 10px; font-size: 13.5px; }
+.hbar .lotbtn b { font-weight: 700; }
+.hbar > b.ok { white-space: nowrap; }
+/* thin line on top of the bar: skimmed (accent) and remembered (green) in the whole list */
+.hbar .pl { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--hair); }
+.hbar .pl i, .hbar .pl b { position: absolute; left: 0; top: 0; bottom: 0; }
+.hbar .pl i { background: var(--accent); opacity: .55; }
+.hbar .pl b { background: var(--ok); }
+
+/* ---------- lots of 50 ---------- */
+.lotnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+.lotnav.end { margin: 16px 0 8px; }
+.lotnav > button, .lotnav > span { flex: 1 1 0; min-height: 40px; }
+.lotnav .lotpick { flex: 2 1 0; font-weight: 600; color: var(--accent); border-color: var(--accent); }
+.lotnav.end > button:last-child:not(.lotpick) { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+dialog.lots { overflow: auto; }
+.lotgrid { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+.lot { display: flex; flex-direction: column; align-items: stretch; gap: 2px; text-align: left; padding: 7px 9px; border-radius: 8px; min-height: 0; }
+.lot b { font-size: 14px; }
+.lot .lr, .lot .ls { font-size: 11.5px; color: var(--soft); }
+.lot .lf { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lot .pb { position: relative; height: 5px; border-radius: 3px; background: var(--hair); overflow: hidden; margin: 2px 0; }
+.lot .pb i, .lot .pb u { position: absolute; left: 0; top: 0; bottom: 0; }
+.lot .pb i { background: var(--accent); opacity: .55; }
+.lot .pb u { background: var(--ok); }
+.lot.full { border-color: var(--ok); }
+.lot.full .ls { color: var(--ok); font-weight: 600; }
+.lot.here { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ---------- a card on top of the list ---------- */
+dialog.sheet {
+  margin: auto auto 0; width: min(680px, 100vw); max-width: 100vw; max-height: 84vh; overflow: auto;
+  border-radius: 14px 14px 0 0; border-bottom: 0; padding: 0 14px calc(14px + env(safe-area-inset-bottom));
+}
+.sh-top { position: sticky; top: 0; z-index: 1; display: flex; justify-content: flex-end; background: var(--bg); padding-top: 6px; }
+.sh-top button { border: 0; min-height: 36px; min-width: 40px; font-size: 24px; line-height: 1; color: var(--soft); }
+#sheetBody .e { border-bottom: 0; padding-top: 0; }
+.boot { padding-top: 40vh; }
 body.recall #toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
 
 /* ---------- Learn ---------- */
