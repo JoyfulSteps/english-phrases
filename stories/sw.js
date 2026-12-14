@@ -1,5 +1,5 @@
 // Offline Service Worker for Phrase Stories (/english-phrases/stories/)
-const BUILD = "2300f341db";
+const BUILD = "2631b067d7";
 const APP_CACHE = "phrases-stories-" + BUILD;
 const AUDIO_CACHE = "phrases-audio-v1";
 const SITE_ROOT = new URL("../", self.location).pathname;
@@ -41,7 +41,7 @@ self.addEventListener("fetch", (ev) => {
   // Reuse the 8,662-word dictionary data.js already cached on this device (stale-while-revalidate)
   if (url.pathname.endsWith("/english-words-dictionary/data.js")) {
     ev.respondWith(
-      caches.match(req, { ignoreSearch: true }).then((hit) => {
+      caches.open(APP_CACHE).then((c) => c.match(req, { ignoreSearch: true })).then((hit) => {
         const net = fetch(req).then((res) => {
           if (res.ok) {
             const clone = res.clone();
@@ -74,7 +74,7 @@ self.addEventListener("fetch", (ev) => {
 
   // Saved copy first: the page opens at once, also offline and when Back reloads it.
   ev.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
+    caches.open(APP_CACHE).then((c) => c.match(req, { ignoreSearch: true })).then((hit) => hit || fetch(req).then((res) => {
       if (res.ok) {
         const clone = res.clone();
         caches.open(APP_CACHE).then((c) => c.put(req, clone)).catch(() => {});

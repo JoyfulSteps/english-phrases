@@ -1,5 +1,5 @@
 // Offline Service Worker for Phrase Dictionary (/english-phrases/dict/)
-const BUILD = "2300f341db";
+const BUILD = "2631b067d7";
 const APP_CACHE = "phrases-dict-" + BUILD;
 const AUDIO_CACHE = "phrases-audio-v1";
 const SITE_ROOT = new URL("../", self.location).pathname;
@@ -54,7 +54,7 @@ self.addEventListener("fetch", (ev) => {
   // Saved copy first: the page opens at once, also offline and when Back reloads it.
   // A new build arrives with a new sw.js, which stores the new files and is used from the next opening.
   ev.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
+    caches.open(APP_CACHE).then((c) => c.match(req, { ignoreSearch: true })).then((hit) => hit || fetch(req).then((res) => {
       if (res.ok) {
         const clone = res.clone();
         caches.open(APP_CACHE).then((c) => c.put(req, clone)).catch(() => {});

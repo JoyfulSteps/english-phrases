@@ -281,6 +281,7 @@ button.bd-fn { min-height: 0; cursor: pointer; color: var(--accent); background:
 .refs .rlist { margin-top: 3px; line-height: 1.7; }
 .refs .rlist b { font-weight: 600; color: var(--fg); margin-right: 4px; }
 .refs a { color: var(--accent); white-space: nowrap; }
+.refs .rl { white-space: nowrap; }
 
 .ways { margin-top: 5px; padding-left: 10px; font-size: .92em; line-height: 1.55; }
 .way > i { font-style: normal; font-size: .84em; font-weight: 600; color: var(--soft); margin-right: 4px; }
