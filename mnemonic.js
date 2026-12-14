@@ -55,9 +55,10 @@
   }
 
   // Inner HTML of a .mn box
-  function inner(mn) {
+  function inner(mn, link) {
     if (!mn) return "";
-    const fam = mn.s && mn.s.length ? `<div class="mn-fam">${esc(mn.f)}: ${mn.s.map(esc).join(" · ")}</div>` : "";
+    // link(text) may turn a phrase of the same picture into a link (the dictionary page does; the story reader does not)
+    const fam = mn.s && mn.s.length ? `<div class="mn-fam">${esc(mn.f)}: ${mn.s.map((x) => (link && link(x)) || esc(x)).join(" · ")}</div>` : "";
     return `${picture(mn.p)}<div class="mn-t"><p>${hookText(mn.ht)}</p>${fam}</div>`;
   }
 

@@ -24,6 +24,16 @@
     return "G";
   }
 
+  // Where a phrase stands with the cards: "card" = taken from a card (Thẻ gốc) · "men" = no card of its own, but a card
+  // mentions it (Có nhắc ở) · "lesson" = only in the lesson text (bài N) · "none" = written new, on no card
+  const LESSON = /^([SLR]-B\d\d|W\d\dB\d\d|W\d+D\d+|W00)$/;
+  function linkOf(e) {
+    const refs = e.refs || [];
+    if (refs.some((r) => !LESSON.test(r))) return "card";
+    if (e.men && e.men.length) return "men";
+    return refs.length ? "lesson" : "none";
+  }
+
   function cleanPhrase(s) {
     return fold(s).replace(/\[[^\]]+\]/g, "").replace(/\s+/g, " ").trim();
   }
@@ -73,6 +83,7 @@
         if (f.tier && f.tier !== "all" && String(e.tier) !== String(f.tier)) continue;
         if (f.skill && f.skill !== "all" && !((e.use || "") + (e.spot || "")).includes(f.skill)) continue;
         if (f.src && f.src !== "all" && !row.courses.has(f.src)) continue;
+        if (f.link && f.link !== "all" && linkOf(e) !== f.link) continue;
         if (f.topic && f.topic !== "all" && e.t !== f.topic) continue;
         if (f.reg && f.reg !== "all" && e.r !== f.reg) continue;
         if (f.freq && f.freq !== "all" && e.f !== f.freq) continue;
@@ -163,7 +174,7 @@
     return { search, fold };
   }
 
-  const api = { createIndex, fold, cleanPhrase, courseOf };
+  const api = { createIndex, fold, cleanPhrase, courseOf, linkOf };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   } else {

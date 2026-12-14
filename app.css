@@ -282,6 +282,12 @@ button.bd-fn { min-height: 0; cursor: pointer; color: var(--accent); background:
 .refs .rlist b { font-weight: 600; color: var(--fg); margin-right: 4px; }
 .refs a { color: var(--accent); white-space: nowrap; }
 .refs .rl { white-space: nowrap; }
+.refs.men { margin-top: 3px; }
+.way .alt { font-weight: 600; }
+.way a.alt { color: var(--accent); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.altn { color: var(--soft); font-size: .9em; }
+.scale button.step { border: 0; min-height: 0; padding: 0; font-weight: 700; color: var(--accent); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; text-align: left; }
+.mn-fam button.fam { border: 0; min-height: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 
 .ways { margin-top: 5px; padding-left: 10px; font-size: .92em; line-height: 1.55; }
 .way > i { font-style: normal; font-size: .84em; font-weight: 600; color: var(--soft); margin-right: 4px; }

@@ -69,8 +69,8 @@
   let tab = store.get("tab", "learn");
   if (!TABS.includes(tab)) tab = "learn";
   let curSet = null;            // an open starter set on the Learn tab
-  const FILTERS = { fFn: "fn", fTier: "tier", fSkill: "skill", fGroup: "group", fTopic: "topic", fReg: "reg", fSrc: "src" };
-  const cur = { fn: "all", tier: "all", skill: "all", group: "all", topic: "all", reg: "all", src: "all" };
+  const FILTERS = { fFn: "fn", fTier: "tier", fSkill: "skill", fGroup: "group", fTopic: "topic", fReg: "reg", fSrc: "src", fLink: "link" };
+  const cur = { fn: "all", tier: "all", skill: "all", group: "all", topic: "all", reg: "all", src: "all", link: "all" };
   let savedOnly = false;
   let recall = store.get("recallOn", false);       // VI→EN: English hidden, open = remembered
   const known = new Set(store.get("recall", []));  // ids opened in VI→EN; nothing is ever removed from a list
@@ -188,6 +188,20 @@
 
   // Everything the cards say around a phrase: other ways, what it goes with, what it replaces
   const WAYS = [["al", "Cách khác", 4], ["go", "Đi với", 4], ["op", "Trái nghĩa", 3], ["gr", "Cùng nhóm", 4], ["b5", "Thay cho", 3]];
+  // A phrase name that has its own entry opens it on top (goto); a word that has none opens the Words dictionary.
+  function phraseLink(text, self, cls) {
+    const i = byText.get(window.PhraseSearch.cleanPhrase(text));
+    if (i !== undefined && items[i].id !== self) return `<button type="button" class="${cls || ""}" data-a="goto" data-id="${esc(items[i].id)}">${esc(text)}</button>`;
+    return "";
+  }
+  // The formal / spoken pair ("postpone (formal)", "determine / solve (formal)"): every part is a link
+  function altHtml(e) {
+    const note = /\(([^)]*)\)\s*$/.exec(e.alt);
+    const body = note ? e.alt.slice(0, note.index).trim() : e.alt;
+    const parts = body.split(/\s*\/\s*/).map((x) => phraseLink(x, e.id, "alt") ||
+      `<a class="alt" href="${esc(WORD_DICT_PAGE + "#q=" + encodeURIComponent(x))}" target="_blank" rel="noopener" data-win="ws_dict" title="Tra trong Words">${esc(x)}</a>`);
+    return parts.join(" / ") + (note ? ` <span class="altn">(${esc(note[1])})</span>` : "");
+  }
   function waysHtml(e, show) {
     const rows = WAYS.filter(([f]) => e[f] && e[f].length || (f === "al" && e.alt));
     if (!rows.length) return "";
@@ -207,7 +221,7 @@
       });
       list.sort((x, y) => y.hit - x.hit);   // what the search found comes first, the rest keeps its order
       const out = list.map((x) => x.html);
-      if (f === "al" && e.alt) out.unshift(`<span class="wi"><b>${esc(e.alt)}</b>${e.altv ? ` <span class="wv" data-vi="${esc(e.id)}"${show ? "" : " hidden"}>${esc(e.altv)}</span>` : ""}</span>`);
+      if (f === "al" && e.alt) out.unshift(`<span class="wi">${altHtml(e)}${e.altv ? ` <span class="wv" data-vi="${esc(e.id)}"${show ? "" : " hidden"}>${esc(e.altv)}</span>` : ""}</span>`);
       if (!open && out.length > n) hidden += out.length - n;
       return `<div class="way way-${f}"><i>${label}</i> ${(open ? out : out.slice(0, n)).join("")}</div>`;
     }).join("");
@@ -225,7 +239,7 @@
 
   function hookHtml(e, show) {
     if (!e.mn) return "";
-    return `<div class="mn" data-vi="${esc(e.id)}"${show ? "" : " hidden"}>${window.PhraseHook.inner(e.mn)}</div>`;
+    return `<div class="mn" data-vi="${esc(e.id)}"${show ? "" : " hidden"}>${window.PhraseHook.inner(e.mn, (x) => phraseLink(x, e.id, "fam"))}</div>`;
   }
 
   function storiesHtml(e) {
@@ -253,20 +267,22 @@
   const refLink = (c, r) => lessonOf(c, r)
     ? `<span class="rl" title="Có trong bài học, không có trên thẻ">${lessonOf(c, r)}</span>`
     : `<a href="${esc(CARD_SITE[c] + encodeURIComponent(r))}" target="_blank" rel="noopener" data-win="ws_card">${esc(r)}</a>`;
-  function refsHtml(e) {
-    if (!e.refs || !e.refs.length) return "";
+  function refsLine(e, list, label, f) {
+    if (!list || !list.length) return "";
     const by = {};
-    for (const r of e.refs) (by[window.PhraseSearch.courseOf(r)] ||= []).push(r);
+    for (const r of list) (by[window.PhraseSearch.courseOf(r)] ||= []).push(r);
     let lists = "";
     const parts = Object.keys(COURSE).filter((c) => by[c]).map((c) => {
-      const list = by[c];
-      if (list.length === 1) return `<span class="rg"><b>${COURSE[c]}</b> ${refLink(c, list[0])}</span>`;
-      const on = openRefs.has(e.id + ":" + c);
-      if (on) lists += `<div class="rlist"><b>${COURSE[c]}</b> ${list.map((r) => refLink(c, r)).join(" · ")}</div>`;
-      return `<button type="button" class="rg${on ? " on" : ""}" data-a="refs" data-id="${esc(e.id)}" data-c="${c}"><b>${COURSE[c]}</b> ×${list.length} ${on ? "▴" : "›"}</button>`;
+      const rs = by[c];
+      if (rs.length === 1) return `<span class="rg"><b>${COURSE[c]}</b> ${refLink(c, rs[0])}</span>`;
+      const on = openRefs.has(`${e.id}:${f}:${c}`);
+      if (on) lists += `<div class="rlist"><b>${COURSE[c]}</b> ${rs.map((r) => refLink(c, r)).join(" · ")}</div>`;
+      return `<button type="button" class="rg${on ? " on" : ""}" data-a="refs" data-id="${esc(e.id)}" data-f="${f}" data-c="${c}"><b>${COURSE[c]}</b> ×${rs.length} ${on ? "▴" : "›"}</button>`;
     });
-    return `<div class="refs"><i>Thẻ gốc</i> ${parts.join(" · ")}${lists}</div>`;
+    return `<div class="refs${f === "men" ? " men" : ""}"><i>${label}</i> ${parts.join(" · ")}${lists}</div>`;
   }
+  // "Thẻ gốc": the cards the phrase was taken from. "Có nhắc ở": cards that only mention it (no card of its own).
+  const refsHtml = (e) => refsLine(e, e.refs, "Thẻ gốc", "refs") + refsLine(e, e.men, "Có nhắc ở", "men");
 
   function whereHtml(e) {
     const names = (s) => [...(s || "")].map((k) => SKILL[k]).join(", ");
@@ -621,11 +637,38 @@
   }
 
   // ---------- Scales ----------
+  // A step opens its own entry, or the shortest phrase or pattern built on it ("is unlikely to" → "[S] is unlikely to [V]")
+  const stepCache = new Map();
+  function scaleTarget(text) {
+    if (stepCache.has(text)) return stepCache.get(text);
+    const want = " " + window.PhraseSearch.cleanPhrase(text) + " ";
+    const exact = byText.get(window.PhraseSearch.cleanPhrase(text));
+    if (exact !== undefined || want.trim().split(" ").length < 2) {   // one word: only its own entry ("could" is not "could have V3")
+      const out = exact !== undefined ? items[exact].id : null;
+      stepCache.set(text, out);
+      return out;
+    }
+    let best = null;
+    items.forEach((e, i) => {
+      if (e.g === "word") return;
+      const p = " " + window.PhraseSearch.cleanPhrase(e.p) + " ";
+      if (p.includes(want) && (best === null || p.length < best[0])) best = [p.length, i];
+    });
+    const out = best ? items[best[1]].id : null;
+    stepCache.set(text, out);
+    return out;
+  }
+  function scaleStep(en) {
+    return en.split(/\s*\/\s*/).map((x) => {
+      const id = scaleTarget(x);
+      return id ? `<button type="button" class="step" data-a="goto" data-id="${esc(id)}">${esc(x)}</button>` : `<b>${esc(x)}</b>`;
+    }).join(" / ");
+  }
   function renderScales() {
     scope = [];
     $("list").innerHTML = `<div class="sec-head"><h2>Thang mức độ</h2><span>${SCALES.length} thang</span></div><div class="cols">` + SCALES.map((s) =>
       `<article class="scale"><h3>${esc(s.title)}</h3><ol>${s.steps.map(([en, vi, ex], i) =>
-        `<li style="--k:${(i / Math.max(1, s.steps.length - 1)).toFixed(2)}"><div><b>${esc(en)}</b> <span class="sv" data-vi="scale"${showAllVi ? "" : " hidden"}>${esc(vi)}</span></div><div class="ex">${esc(ex)}</div></li>`).join("")}</ol>` +
+        `<li style="--k:${(i / Math.max(1, s.steps.length - 1)).toFixed(2)}"><div>${scaleStep(en)} <span class="sv" data-vi="scale"${showAllVi ? "" : " hidden"}>${esc(vi)}</span></div><div class="ex">${esc(ex)}</div></li>`).join("")}</ol>` +
       `<p class="fine">${esc(s.low)} → ${esc(s.high)}. ${esc(s.note)}</p></article>`).join("") + `</div>`;
   }
 
@@ -667,6 +710,29 @@
     else if (b && (tab === "learn" && curSet)) { curSet = null; keepView(); render(); }   // tapping Learn again goes back to the 15 sets
   });
 
+  // "Nguồn thẻ": how many of this tab's items are in each group, shown in the menu (a quick overview); empty groups are hidden
+  const LINK_LABEL = { all: "Nguồn thẻ", card: "Có thẻ gốc", men: "Có thẻ nhắc tới", lesson: "Chỉ trong bài học", none: "Chưa có thẻ" };
+  const linkTally = {};
+  function linkCounts(t) {
+    // an offline copy that mixes an older search.js with this page: no filter rather than a blank page
+    if (!window.PhraseSearch.linkOf) { $("fLink").hidden = true; return; }
+    const kind = { patterns: "pat", words: "word" }[t] || "phr";
+    if (!linkTally[kind]) {
+      const n = { all: 0, card: 0, men: 0, lesson: 0, none: 0 };
+      for (const e of items) {
+        if (kind === "pat" ? e.g !== "pat" : kind === "word" ? e.g !== "word" : e.g === "pat" || e.g === "word") continue;
+        n.all++;
+        n[window.PhraseSearch.linkOf(e)]++;
+      }
+      linkTally[kind] = n;
+    }
+    const n = linkTally[kind];
+    for (const o of $("fLink").options) {
+      o.textContent = o.value === "all" ? LINK_LABEL.all : `${LINK_LABEL[o.value]} (${nf(n[o.value])})`;
+      o.hidden = o.disabled = o.value !== "all" && !n[o.value];   // disabled too: Android's picker may still list hidden options
+    }
+  }
+
   function render() {
     disconnectMore();
     if (seenObs) seenObs.disconnect();
@@ -678,8 +744,9 @@
     const t = q && (tab === "learn" || tab === "scales") ? "phrases" : tab; // typing on any tab searches
     document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.tab === t)));
     $("filters").hidden = t === "learn" || t === "scales";
-    const show = { patterns: ["fFn", "fTier", "fSkill"], words: ["fTopic", "fSrc"], phrases: Object.keys(FILTERS) }[t] || [];
+    const show = { patterns: ["fFn", "fTier", "fSkill", "fLink"], words: ["fTopic", "fSrc", "fLink"], phrases: Object.keys(FILTERS) }[t] || [];
     Object.keys(FILTERS).forEach((x) => { $(x).hidden = !show.includes(x); });
+    linkCounts(t);
     $("recall").setAttribute("aria-pressed", String(recall));
     lastNext = null;
     if (t === "learn") { renderLearn(); restoreAnchor(); bar(); return; }
@@ -899,7 +966,7 @@
       if (openWays.has(id)) openWays.delete(id); else openWays.add(id);
       redraw();
     } else if (act === "refs") {
-      const k = id + ":" + btn.dataset.c;
+      const k = `${id}:${btn.dataset.f || "refs"}:${btn.dataset.c}`;
       if (openRefs.has(k)) openRefs.delete(k); else openRefs.add(k);
       redraw();
     } else if (act === "goto") {
