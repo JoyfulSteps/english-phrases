@@ -440,6 +440,7 @@
     if ($("q").value.trim()) { v.qa = a && a.id; v.qoff = a && a.off; }
     else { v.anchor = a && a.id; v.off = a && a.off; }
     saveView();
+    if (history.state && history.state.view && history.state.view.tab === tab) markView();
   }
   function restoreAnchor() {
     const v = vw();
@@ -802,25 +803,44 @@
     const st = ev.state;
     if (st && st.sheet && showSheet(st.sheet)) { sheetDepth = st.d || 1; return; }
     sheetDepth = 0;
-    if ($("sheet").open) $("sheet").close();
+    const wasSheet = $("sheet").open;
+    if (wasSheet) $("sheet").close();
     const f = afterSheet;
     afterSheet = null;
-    if (f) f();
+    if (f) { f(); return; }
+    if (!wasSheet && st && st.view) applyView(st.view);   // Back (or Forward) to a list left by a "Muốn nói gì" label
   });
   $("sheet").addEventListener("cancel", (ev) => { ev.preventDefault(); closeSheet(); });
   $("sheet").addEventListener("click", (ev) => { if (ev.target === $("sheet")) closeSheet(); });
   $("sheetClose").addEventListener("click", () => closeSheet());
 
-  // Show every phrase with the same "what you want to say" label
+  // Show every phrase with the same "what you want to say" label. It is a new history entry: Back goes to the
+  // tab, filters, lot and card you were on (the entry keeps a copy of that tab's place, kept up to date while you scroll).
+  const copyOf = (x) => JSON.parse(JSON.stringify(x));
+  function markView() {
+    try { history.replaceState({ ...(history.state || {}), view: { tab, v: copyOf(vw()) } }, ""); } catch { /* next time */ }
+  }
+  function applyView(sv) {
+    keepAnchor();
+    keepView();
+    tab = sv.tab;
+    store.set("tab", tab);
+    view[tab] = copyOf(sv.v);
+    saveView();
+    loadView();
+    render();
+  }
   function showFn(e) {
     keepAnchor();
     keepView();
+    markView();
     tab = e.g === "pat" ? "patterns" : "phrases";
     store.set("tab", tab);
     const v = vw();
     Object.assign(v, { q: "", qa: null, f: { fn: e.fn }, saved: false, anchor: null, lot: v.lot === 0 ? 0 : 1 });
     loadView();
     render();
+    try { history.pushState({ view: { tab, v: copyOf(vw()) } }, ""); } catch { /* no entry: Back leaves the page */ }
   }
 
   // Event delegation on cards (the list and the card on top)
