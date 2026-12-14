@@ -249,9 +249,9 @@
   };
   const openRefs = new Set();   // "<id>:<course>" lists that are open
   // A lesson code (S-B06, or W07B26 for Grammar) means the phrase is in the lesson text but on no card: no link, just "bài 6"
-  const lessonOf = (c, r) => { const m = /^[SLR]-B(\d\d)$/.exec(r) || (c === "G" && /^W\d\dB(\d\d)$/.exec(r)); return m ? +m[1] : 0; };
+  const lessonOf = (c, r) => { const m = /^[SLR]-B(\d\d)$/.exec(r) || (c === "G" && /^W\d\dB(\d\d)$/.exec(r)); return m ? `bài ${+m[1]}` : c === "W" && /^(W\d+D\d+|W00)$/.test(r) ? `bài ${r}` : ""; };
   const refLink = (c, r) => lessonOf(c, r)
-    ? `<span class="rl" title="Có trong bài học, không có trên thẻ">bài ${lessonOf(c, r)}</span>`
+    ? `<span class="rl" title="Có trong bài học, không có trên thẻ">${lessonOf(c, r)}</span>`
     : `<a href="${esc(CARD_SITE[c] + encodeURIComponent(r))}" target="_blank" rel="noopener" data-win="ws_card">${esc(r)}</a>`;
   function refsHtml(e) {
     if (!e.refs || !e.refs.length) return "";
