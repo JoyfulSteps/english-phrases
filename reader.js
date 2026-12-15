@@ -113,6 +113,39 @@
   let playingBtn = null;
   let speakingIdx = -1;
   let speakList = [];
+  let speakToken = 0;   // a cancelled sentence still reports its end: only the latest run may move on
+  // ---------- speed: a rail from 0.7× to 1.5×. Word Stories and Phrase Stories share the choice (same origin). ----------
+  // A change while the voice is reading starts again from the sentence it was on, at the new speed.
+  const RATE_MIN = 0.7, RATE_MAX = 1.5, RATE_KEY = "stories-rate";
+  const toRate = x => Math.min(RATE_MAX, Math.max(RATE_MIN, Math.round(x * 10) / 10));
+  let rate = toRate(1);
+  try { const r = parseFloat(localStorage.getItem(RATE_KEY)); if (r) rate = toRate(r); } catch (e) { /* private mode */ }
+  $("rateTicks").innerHTML = Array.from({ length: 9 }, (_, i) => `<button type="button" tabindex="-1" data-r="${(0.7 + i / 10).toFixed(1)}">${(0.7 + i / 10).toFixed(1)}</button>`).join("");
+  function showRate(r) {
+    $("rate").textContent = r.toFixed(1) + "×";
+    $("rateRange").value = r.toFixed(1);
+    $("rateRange").setAttribute("aria-valuetext", r.toFixed(1) + " times");
+    $("rateTicks").querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.r === r));
+  }
+  function setRate(x) {
+    const r = toRate(x), changed = r !== rate;
+    rate = r;
+    showRate(r);
+    if (!changed) return;
+    try { localStorage.setItem(RATE_KEY, String(r)); } catch (e) { /* private mode: lasts until the page closes */ }
+    rateChanged();
+  }
+  function toggleRail(open) { $("speed").hidden = !open; $("rate").classList.toggle("on", open); $("rate").setAttribute("aria-expanded", String(open)); }
+  $("rate").onclick = () => toggleRail($("speed").hidden);
+  $("rateRange").oninput = () => showRate(toRate(+$("rateRange").value));   // while dragging: only the number
+  $("rateRange").onchange = () => setRate(+$("rateRange").value);           // let go: the voice follows
+  $("slower").onclick = () => setRate(rate - 0.1);
+  $("faster").onclick = () => setRate(rate + 0.1);
+  $("rateTicks").onclick = ev => { const b = ev.target.closest("button"); if (b) setRate(+b.dataset.r); };
+  showRate(rate);
+  function rateChanged() {
+    if (speakingIdx >= 0 && speakList[speakingIdx]) speakFromSentence(speakList[speakingIdx].n);
+  }
   function markPlaying(btn) {
     if (playingBtn) playingBtn.classList.remove("playing");
     playingBtn = btn;
@@ -121,12 +154,14 @@
   player.addEventListener("ended", () => markPlaying(null));
 
   function stopSpeak() {
+    speakToken++;
     if (window.speechSynthesis) window.speechSynthesis.cancel();
     speakingIdx = -1;
     speakList = [];
     document.querySelectorAll(".s.speaking").forEach((x) => x.classList.remove("speaking"));
     $("listenBtn").textContent = "▶ Listen";
     $("listenBtn").classList.remove("on");
+    document.body.classList.remove("playing");
   }
 
   function sayText(text, btn) {
@@ -134,7 +169,7 @@
     if (!window.speechSynthesis) { markPlaying(null); return; }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-US";
-    u.rate = parseFloat($("rate").value) || 1;
+    u.rate = rate;
     u.onend = () => markPlaying(null);
     u.onerror = () => markPlaying(null);
     markPlaying(btn);
@@ -188,7 +223,9 @@
     if (!speakList.length) return;
     $("listenBtn").textContent = "■ Stop";
     $("listenBtn").classList.add("on");
+    document.body.classList.add("playing");
     speakingIdx = 0;
+    const my = speakToken;
 
     function nextSent() {
       if (speakingIdx < 0 || speakingIdx >= speakList.length) { stopSpeak(); return; }
@@ -201,9 +238,9 @@
       }
       const u = new SpeechSynthesisUtterance(s.en);
       u.lang = "en-US";
-      u.rate = parseFloat($("rate").value) || 1;
-      u.onend = () => { if (speakingIdx >= 0) { speakingIdx++; nextSent(); } };
-      u.onerror = () => stopSpeak();
+      u.rate = rate;
+      u.onend = () => { if (my === speakToken && speakingIdx >= 0) { speakingIdx++; nextSent(); } };
+      u.onerror = () => { if (my === speakToken) stopSpeak(); };
       window.speechSynthesis.speak(u);
     }
     nextSent();
